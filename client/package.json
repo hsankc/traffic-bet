@@ -1,0 +1,16 @@
+{
+  "name": "@traffic-bet/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@solana/kit": "^8.6.0"
+  },
+  "devDependencies": {
+    "@codama/nodes-from-anchor": "^1.5.6",
+    "@codama/renderers-js": "^2.9.1",
+    "codama": "^1.11.0"
+  }
+}

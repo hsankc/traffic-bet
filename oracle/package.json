@@ -1,0 +1,27 @@
+{
+  "name": "@traffic-bet/oracle",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/run.ts",
+    "count": "tsx src/count.ts",
+    "setup": "tsx src/setup.ts",
+    "bots": "tsx src/bots.ts"
+  },
+  "dependencies": {
+    "@solana-program/system": "^0.16.0",
+    "@solana/kit": "^8.6.0",
+    "@solana/kit-plugin-rpc": "^0.23.0",
+    "@solana/kit-plugin-signer": "^0.23.0",
+    "@tensorflow-models/coco-ssd": "^2.2.3",
+    "@tensorflow/tfjs": "^4.22.0",
+    "ffmpeg-static": "^5.3.0",
+    "onnxruntime-node": "^1.31.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

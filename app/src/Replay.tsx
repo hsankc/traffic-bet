@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { clipUrl, type Clip, type OverlayData } from './media';
+import { nowSeconds } from './round';
+
+function nearestFrame(frames: { t: number }[], time: number) {
+  let low = 0;
+  let high = frames.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (frames[mid].t < time) low = mid + 1;
+    else high = mid;
+  }
+  if (low === 0) return 0;
+  if (low === frames.length) return low - 1;
+  return time - frames[low - 1].t <= frames[low].t - time ? low - 1 : low;
+}
+
+export function Replay({ clip, overlay, startsAt, endsAt, children }: {
+  clip: Clip; overlay?: OverlayData; startsAt?: number; endsAt?: number; children?: ReactNode;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const counterRef = useRef<HTMLElement>(null);
+  const [error, setError] = useState(false);
+  const [width, height] = overlay?.evidence.frameSize ?? [clip.width, clip.height];
+  const { axis, pos } = overlay?.evidence.params ?? clip.count;
+
+  useEffect(() => {
+    const video = videoRef.current!;
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    let frame = 0;
+    let lastFrame = -1;
+    const paint = () => {
+      if (startsAt !== undefined && Number.isFinite(video.duration)) {
+        const at = Math.min(video.duration, Math.max(0, nowSeconds() - startsAt));
+        if (Math.abs(video.currentTime - at) > 0.25 && !video.seeking) video.currentTime = at;
+        if (endsAt !== undefined && nowSeconds() >= endsAt && at >= video.duration) video.pause();
+      }
+      const time = video.currentTime;
+      const frames = overlay?.evidence.frames ?? [];
+      const index = nearestFrame(frames, time);
+      if (index !== lastFrame) {
+        lastFrame = index;
+        ctx.clearRect(0, 0, width, height);
+        ctx.lineWidth = Math.max(2, width / 400);
+        ctx.strokeStyle = '#F5C518';
+        ctx.setLineDash([width / 70, width / 140]);
+        ctx.beginPath();
+        ctx.moveTo(axis === 'x' ? width * pos : 0, axis === 'y' ? height * pos : 0);
+        ctx.lineTo(axis === 'x' ? width * pos : width, axis === 'y' ? height * pos : height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        frames[index]?.boxes.forEach(([x, y, w, h]) => {
+          ctx.strokeStyle = 'rgba(11, 13, 16, .85)';
+          ctx.lineWidth = Math.max(3, width / 260);
+          ctx.strokeRect(x, y, w, h);
+          ctx.strokeStyle = '#f2f4f7';
+          ctx.lineWidth = Math.max(1.5, width / 520);
+          ctx.strokeRect(x, y, w, h);
+        });
+      }
+      const counter = counterRef.current;
+      if (counter && overlay) {
+        const count = String(overlay.result.crossings.filter(crossing => crossing.t <= time).length);
+        if (counter.textContent !== count) counter.textContent = count;
+      }
+      frame = requestAnimationFrame(paint);
+    };
+    frame = requestAnimationFrame(paint);
+    return () => cancelAnimationFrame(frame);
+  }, [overlay, startsAt, endsAt, axis, pos, width, height]);
+
+  return (
+    <div className="replay">
+      <div className="replay-picture" style={{ aspectRatio: `${width} / ${height}`, width: `min(100%, ${56.25 * width / height}cqw)` }}>
+        <video ref={videoRef} src={clipUrl(clip)} muted playsInline
+          onError={() => setError(true)} controls={startsAt === undefined} autoPlay={startsAt !== undefined}
+          aria-label={clip.title} />
+        <canvas ref={canvasRef} width={width} height={height} aria-hidden="true" />
+      </div>
+      <div className="counter" aria-live="polite" aria-atomic="true"><span>Count</span><strong ref={counterRef}>{overlay ? '0' : '—'}</strong></div>
+      {children}
+      {error && <p className="video-error" role="alert">Clip could not be played.</p>}
+    </div>
+  );
+}

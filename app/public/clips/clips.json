@@ -1,0 +1,74 @@
+[
+  {
+    "id": "highway-a",
+    "file": "highway-a.mp4",
+    "title": "Motorway, aerial",
+    "credit": "Pexels video 33763771 (free license)",
+    "width": 1280,
+    "height": 720,
+    "duration": 6.59,
+    "count": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0.2,
+        0.45,
+        0.52,
+        0.65
+      ]
+    },
+    "line": 4,
+    "sha256": "15c56e6e3d4f32e18ce04614b1ac298b0529abde989ab2affab7b1b9eddf8a3c",
+    "name": "motorway-aerial-01",
+    "city": "Undisclosed",
+    "country": "XX"
+  },
+  {
+    "id": "nyc-d",
+    "file": "nyc-d.mp4",
+    "name": "nyc-avenue-01",
+    "title": "Avenue intersection",
+    "city": "New York",
+    "country": "US",
+    "credit": "Pexels video 31936642 (free license)",
+    "width": 1248,
+    "height": 540,
+    "duration": 20.02,
+    "count": {
+      "axis": "y",
+      "pos": 0.75,
+      "roi": [
+        0.1,
+        0.5,
+        0.95,
+        1
+      ]
+    },
+    "line": 4,
+    "sha256": "b05ca713bf6ae14888e99c7063f128ed304323e2d1747f92166e4456b6c2902f"
+  },
+  {
+    "id": "istanbul-e",
+    "file": "istanbul-e.mp4",
+    "name": "istanbul-highway-01",
+    "title": "Highway, aerial",
+    "city": "Istanbul",
+    "country": "TR",
+    "credit": "Pexels video 35723393 (free license)",
+    "width": 540,
+    "height": 960,
+    "duration": 15.93,
+    "count": {
+      "axis": "y",
+      "pos": 0.6,
+      "roi": [
+        0.12,
+        0.5,
+        0.58,
+        0.7
+      ]
+    },
+    "line": 33,
+    "sha256": "562029e9d67af4b5b275ef5746625b3dcd0d07c029b10218cb51543d46f875bd"
+  }
+]

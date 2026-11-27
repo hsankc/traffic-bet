@@ -1,0 +1,170 @@
+// Deterministic vehicle tracking and line-crossing count.
+//
+// The oracle runs a detector on sampled frames and publishes the raw boxes
+// as an evidence file. The count that settles a round is derived from those
+// boxes by `trackAndCount` below — pure, dependency-free code that the web
+// app re-runs in the browser, so anyone can check that the published boxes
+// really produce the on-chain count. (Whether the boxes match the video is
+// checked by eye in the replay; that is what the challenge window is for.)
+
+/** [x, y, width, height, score] in source-video pixels. */
+export type Box = [number, number, number, number, number];
+
+export interface EvidenceFrame {
+  /** Seconds from the start of the clip. */
+  t: number;
+  boxes: Box[];
+}
+
+export interface CountParams {
+  /** 'y' = horizontal line at y = pos * height; 'x' = vertical line at x = pos * width. */
+  axis: 'x' | 'y';
+  pos: number;
+  /** Max centroid jump between samples, as a fraction of the frame diagonal. */
+  maxStep: number;
+  /** Samples a track may go undetected before it is dropped. */
+  maxMissed: number;
+  /** Detections a track needs before its crossing counts (filters flicker). */
+  minHits: number;
+  /** A crossing this close (seconds) to an earlier one... */
+  mergeSecs: number;
+  /** ...and this close along the line (fraction of the diagonal) is the same vehicle. */
+  mergeDist: number;
+}
+
+export interface Crossing {
+  t: number;
+  trackId: number;
+  x: number;
+  y: number;
+}
+
+export interface Evidence {
+  version: 1;
+  clipId: string;
+  clipSha256: string;
+  detector: string;
+  sampleFps: number;
+  frameSize: [number, number];
+  params: CountParams;
+  frames: EvidenceFrame[];
+  crossings: Crossing[];
+  count: number;
+}
+
+export interface CountResult {
+  count: number;
+  crossings: Crossing[];
+  /** Track id of each box, frame by frame (same shape as frames[i].boxes). */
+  trackIds: number[][];
+}
+
+export const DEFAULT_PARAMS: Omit<CountParams, 'axis' | 'pos'> = {
+  maxStep: 0.08,
+  maxMissed: 3,
+  minHits: 3,
+  mergeSecs: 0.6,
+  mergeDist: 0.03,
+};
+
+interface Track {
+  id: number;
+  cx: number;
+  cy: number;
+  missed: number;
+  hits: number;
+  counted: boolean;
+}
+
+export function trackAndCount(
+  frames: EvidenceFrame[],
+  frameSize: [number, number],
+  params: CountParams,
+): CountResult {
+  const [width, height] = frameSize;
+  const diagonal = Math.hypot(width, height);
+  const maxDist = params.maxStep * diagonal;
+  const mergeDist = params.mergeDist * diagonal;
+  const lineAt = params.axis === 'y' ? params.pos * height : params.pos * width;
+  let tracks: Track[] = [];
+  let nextId = 1;
+  const crossings: Crossing[] = [];
+  const trackIds: number[][] = [];
+
+  for (const frame of frames) {
+    const centers = frame.boxes.map(([x, y, w, h]) => [x + w / 2, y + h / 2] as const);
+
+    // Greedy nearest matching in a fixed order: distance, then track id, then box index.
+    const pairs: { d: number; ti: number; bi: number }[] = [];
+    tracks.forEach((track, ti) => {
+      centers.forEach(([cx, cy], bi) => {
+        const d = Math.hypot(cx - track.cx, cy - track.cy);
+        if (d <= maxDist) pairs.push({ d, ti, bi });
+      });
+    });
+    pairs.sort((a, b) => a.d - b.d || tracks[a.ti].id - tracks[b.ti].id || a.bi - b.bi);
+
+    const boxTrack: number[] = new Array(centers.length).fill(0);
+    const trackUsed = new Array(tracks.length).fill(false);
+    for (const { ti, bi } of pairs) {
+      if (trackUsed[ti] || boxTrack[bi] !== 0) continue;
+      trackUsed[ti] = true;
+      const track = tracks[ti];
+      boxTrack[bi] = track.id;
+      const [cx, cy] = centers[bi];
+      const before = params.axis === 'y' ? track.cy : track.cx;
+      const after = params.axis === 'y' ? cy : cx;
+      track.hits += 1;
+      const crossed = (before < lineAt && after >= lineAt) || (before >= lineAt && after < lineAt);
+      if (crossed && !track.counted && track.hits >= params.minHits) {
+        track.counted = true;
+        // A vehicle split into two blobs crosses twice at nearly the same place and time.
+        const along = params.axis === 'y' ? cx : cy;
+        const duplicate = crossings.some(
+          (c) => frame.t - c.t <= params.mergeSecs && Math.abs((params.axis === 'y' ? c.x : c.y) - along) <= mergeDist,
+        );
+        if (!duplicate) crossings.push({ t: frame.t, trackId: track.id, x: cx, y: cy });
+      }
+      track.cx = cx;
+      track.cy = cy;
+      track.missed = 0;
+    }
+
+    tracks.forEach((track, ti) => {
+      if (!trackUsed[ti]) track.missed += 1;
+    });
+    tracks = tracks.filter((track) => track.missed <= params.maxMissed);
+
+    centers.forEach(([cx, cy], bi) => {
+      if (boxTrack[bi] === 0) {
+        const id = nextId++;
+        boxTrack[bi] = id;
+        tracks.push({ id, cx, cy, missed: 0, hits: 1, counted: false });
+      }
+    });
+    trackIds.push(boxTrack);
+  }
+
+  return { count: crossings.length, crossings, trackIds };
+}
+
+/** Re-derives the count from an evidence file's boxes. */
+export function recount(evidence: Evidence): CountResult {
+  return trackAndCount(evidence.frames, evidence.frameSize, evidence.params);
+}
+
+export async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes as BufferSource);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function hexToBytes(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+export function bytesToHex(bytes: ArrayLike<number>): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}

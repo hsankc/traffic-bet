@@ -1,0 +1,4 @@
+# One task id per line: <id> [model] [effort]
+W2
+R1
+Y1 gpt-6.2-sol medium

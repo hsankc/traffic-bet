@@ -1,0 +1,12 @@
+{
+  "name": "traffic-bet",
+  "private": true,
+  "type": "module",
+  "workspaces": ["client", "app", "oracle"],
+  "scripts": {
+    "client:gen": "node client/codama.mjs",
+    "dev": "npm -w app run dev",
+    "build": "npm -w app run build",
+    "oracle": "npm -w oracle run start"
+  }
+}

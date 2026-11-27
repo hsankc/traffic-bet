@@ -1,0 +1,13 @@
+node_modules/
+target/
+.anchor/
+dist/
+.env
+*.keypair.json
+*-keypair.json
+id.json
+keys/
+collab/logs/
+test-ledger/
+oracle/models/*.onnx
+*.tsbuildinfo
