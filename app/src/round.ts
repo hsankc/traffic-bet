@@ -40,7 +40,8 @@ export function expectedPayout(round: Round, side: Side, amount: bigint) {
 
 export function formatSol(lamports: bigint) {
   const whole = lamports / 1_000_000_000n;
-  const fraction = (lamports % 1_000_000_000n).toString().padStart(9, '0').replace(/0+$/, '');
+  // Display precision: 4 decimals (rounded down), enough for 0.001 SOL stakes.
+  const fraction = (lamports % 1_000_000_000n).toString().padStart(9, '0').slice(0, 4).replace(/0+$/, '');
   const formatted = whole.toLocaleString('en-US');
   return fraction ? `${formatted}.${fraction}` : formatted;
 }
