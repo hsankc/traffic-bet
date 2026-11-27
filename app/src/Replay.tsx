@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { clipUrl, type Clip, type OverlayData } from './media';
 import { nowSeconds } from './round';
+import { useT } from './prefs';
 
 function nearestFrame(frames: { t: number }[], time: number) {
   let low = 0;
@@ -18,6 +19,7 @@ function nearestFrame(frames: { t: number }[], time: number) {
 export function Replay({ clip, overlay, startsAt, endsAt, children }: {
   clip: Clip; overlay?: OverlayData; startsAt?: number; endsAt?: number; children?: ReactNode;
 }) {
+  const t = useT();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const counterRef = useRef<HTMLElement>(null);
@@ -80,9 +82,9 @@ export function Replay({ clip, overlay, startsAt, endsAt, children }: {
           aria-label={clip.title} />
         <canvas ref={canvasRef} width={width} height={height} aria-hidden="true" />
       </div>
-      <div className="counter" aria-live="polite" aria-atomic="true"><span>Count</span><strong ref={counterRef}>{overlay ? '0' : '—'}</strong></div>
+      <div className="counter" aria-live="polite" aria-atomic="true"><span>{t('live.count')}</span><strong ref={counterRef}>{overlay ? '0' : '—'}</strong></div>
       {children}
-      {error && <p className="video-error" role="alert">Clip could not be played.</p>}
+      {error && <p className="video-error" role="alert">{t('proof.clipError')}</p>}
     </div>
   );
 }

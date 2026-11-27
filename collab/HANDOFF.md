@@ -47,3 +47,10 @@ Codex appends a short note (max 15 lines) after each task.
 | nyc-d | 2 | 4.20 | 93.5 × 48.8 px | 34.28 s |
 | istanbul-e | 32 | 9.91 | 15.9 × 23.2 px | 30.97 s |
 - Open: compare counts against the videos by eye, especially `street-b`, which produced zero boxes at the 0.30 threshold.
+
+## T2 — EN/TR for the remaining pages
+
+- Updated `app/src/i18n.ts` and the Cameras, Bets, Host, Rounds/Proof, Wallet, Replay, and How views. Localized shared labels used by Live and Landing.
+- Run `npm -w app run dev` and open `/traffic-bet/?mock=1#/`. Use EN/TR in the header. Add `&country=US` before the hash to check the fair-play notice.
+- `npm -w app run build` passed. Chrome checked every mock route, proof variants, Host validation, copy status, wallet preview, and replay errors.
+- External errors use localized fallback messages. Real wallet and devnet transaction paths were outside mock verification.

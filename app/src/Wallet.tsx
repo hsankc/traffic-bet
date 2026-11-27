@@ -4,36 +4,47 @@ import {
 } from '@solana/kit-plugin-wallet/react';
 import { explorerLink, preview } from './config';
 import { walletClient } from './wallet-client';
+import type { MessageKey } from './i18n';
+import { useT } from './prefs';
 
-export function InlineError({ error, prefix }: { error: unknown; prefix?: string }) {
+export class LocalizedError extends Error {
+  constructor(readonly messageKey: MessageKey) {
+    super(messageKey);
+  }
+}
+
+export function InlineError({ error, fallback = 'wallet.error' }: { error: unknown; fallback?: MessageKey }) {
+  const t = useT();
   if (!error) return null;
-  return <p className="notice" role="alert">{prefix}{error instanceof Error ? error.message : String(error)}</p>;
+  return <p className="notice" role="alert">{t(error instanceof LocalizedError ? error.messageKey : fallback)}</p>;
 }
 
 export function ShortAddress({ value }: { value: string }) {
-  const [status, setStatus] = useState('');
+  const t = useT();
+  const [status, setStatus] = useState<MessageKey>();
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      setStatus('Copied');
+      setStatus('wallet.copied');
     } catch {
-      setStatus('Copy failed');
+      setStatus('wallet.copyFailed');
     }
   }
   return (
     <span className="address">
       <span title={value}>{value.slice(0, 4)}…{value.slice(-4)}</span>
-      <button type="button" className="copy" aria-label={`Copy address ${value}`} onClick={() => void copy()}>
+      <button type="button" className="copy" aria-label={t('wallet.copyAddress', { value })} onClick={() => void copy()}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
           <rect x="5.5" y="5.5" width="8" height="8" rx="1" /><path d="M3 10V3h7" />
         </svg>
       </button>
-      <span className="copy-status" role="status">{status}</span>
+      <span className="copy-status" role="status">{status && t(status)}</span>
     </span>
   );
 }
 
 export function Wallet() {
+  const t = useT();
   const connected = useConnectedWallet(walletClient);
   const wallets = useWallets(walletClient);
   const ready = useIsWalletReady(walletClient);
@@ -50,25 +61,25 @@ export function Wallet() {
     }}>
       <button type="button" className="secondary wallet-trigger" aria-expanded={expanded}
         aria-controls="wallet-options" onClick={() => setExpanded(!expanded)}>
-        {walletAddress ? `${walletAddress.slice(0, 4)}…${walletAddress.slice(-4)}` : 'Wallet'}
+        {walletAddress ? `${walletAddress.slice(0, 4)}…${walletAddress.slice(-4)}` : t('wallet.title')}
       </button>
       <div className="panel wallet-options" id="wallet-options" hidden={!expanded}>
-      {preview ? <p className="muted">Wallet actions are disabled in preview.</p> : connected ? (
+      {preview ? <p className="muted">{t('wallet.preview')}</p> : connected ? (
         <>
           <ShortAddress key={connected.account.address} value={connected.account.address} />
-          <button type="button" className="secondary" onClick={() => disconnect.dispatch()}>Disconnect</button>
+          <button type="button" className="secondary" onClick={() => disconnect.dispatch()}>{t('wallet.disconnect')}</button>
         </>
       ) : ready ? (
         wallets.length ? wallets.map(wallet => (
           <button type="button" key={wallet.name} className="secondary"
             disabled={connect.isRunning} onClick={() => connect.dispatch(wallet)}>
-            {connect.isRunning ? 'Connecting…' : `Connect ${wallet.name}`}
+            {connect.isRunning ? t('wallet.connecting') : t('wallet.connect', { name: wallet.name })}
           </button>
-        )) : <p className="muted">Open this page in a Wallet Standard wallet browser to connect.</p>
-      ) : <p className="muted">Looking for wallets…</p>}
-      <InlineError error={connect.error ?? disconnect.error} />
+        )) : <p className="muted">{t('wallet.noWallets')}</p>
+      ) : <p className="muted">{t('wallet.searching')}</p>}
+      <InlineError error={connect.error ?? disconnect.error} fallback="wallet.connectionError" />
       {connected && !connected.supportedTransactionVersions.has(0) &&
-        <p className="notice">Connect a wallet that supports version 0 transactions.</p>}
+        <p className="notice">{t('wallet.version')}</p>}
       </div>
     </div>
   );
@@ -101,11 +112,12 @@ export function useTransaction() {
 }
 
 export function TransactionStatus({ error, signature }: { error: unknown; signature?: string }) {
+  const t = useT();
   return (
     <>
-      <InlineError error={error} />
+      <InlineError error={error} fallback="wallet.transactionError" />
       {signature && <a className="text-link" href={explorerLink('tx', signature)}
-        target="_blank" rel="noreferrer">View transaction ↗</a>}
+        target="_blank" rel="noreferrer">{t('wallet.transaction')}</a>}
     </>
   );
 }

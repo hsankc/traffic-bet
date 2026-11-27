@@ -6,51 +6,64 @@ import { useRoundFeed, useClipHash, useEvidence, useEvidenceHash } from './media
 import { Replay } from './Replay';
 import { formatSol, phaseOf, roundPath, sideName, useClock } from './round';
 import { InlineError, ShortAddress } from './Wallet';
+import type { MessageKey } from './i18n';
+import { usePrefs, useT } from './prefs';
 
 export function Rounds() {
+  const t = useT();
   const { data, error, isLoading } = useRounds();
   const now = useClock();
   return (
     <>
-      <header className="page-heading"><h1>Rounds</h1></header>
-      <InlineError error={error} prefix="RPC · " />
+      <header className="page-heading"><h1>{t('rounds.title')}</h1></header>
+      <InlineError error={error} fallback="wallet.rpcError" />
       {data?.rounds.length ? <ul className="rows">
         {data.rounds.map(({ data: round }) => (
           <li key={round.id.toString()}>
             <Link className="panel round-row" to={roundPath(round.id)}>
-              <h2>Round {round.id.toString()}</h2>
-              <span>Line {round.line}.5</span>
-              <span className="phase">{phaseOf(round, now, data.config?.challengeSecs).label}</span>
+              <h2>{t('live.round', { n: round.id.toString() })}</h2>
+              <span>{t('live.line', { n: `${round.line}.5` })}</span>
+              <span className="phase">{t(`phase.${phaseOf(round, now, data.config?.challengeSecs).label}` as MessageKey)}</span>
               <b className="text-link" aria-hidden="true">→</b>
             </Link>
           </li>
         ))}
-      </ul> : <p className="panel empty">{isLoading ? 'Loading rounds…'
-        : error ? 'Rounds are unavailable.' : 'No rounds yet — the oracle opens rounds every minute'}</p>}
+      </ul> : <p className="panel empty">{isLoading ? t('live.loading')
+        : error ? t('live.unavailable') : t('live.empty')}</p>}
     </>
   );
 }
 
-const time = (value: bigint) => value ? new Date(Number(value) * 1000).toUTCString() : '—';
 const published = (hash: string) => /[1-9a-f]/.test(hash);
 
 function Check({ label, expected, actual }: { label: string; expected?: string; actual?: string }) {
+  const t = useT();
   const matches = expected !== undefined && actual !== undefined ? actual === expected : undefined;
   return (
     <div className="check">
       <dt>{label}</dt>
       <dd>
         <strong className={matches ? 'text-link' : undefined}>
-          {matches === undefined ? 'Comparison unavailable' : matches ? 'Match' : 'Mismatch'}
+          {matches === undefined ? t('proof.comparisonUnavailable') : matches ? t('proof.match') : t('proof.mismatch')}
         </strong>
-        {expected !== undefined && <code>On-chain · {expected}</code>}
-        {actual !== undefined && <code>Computed · {actual}</code>}
+        {expected !== undefined && <code>{t('proof.onChain', { value: expected })}</code>}
+        {actual !== undefined && <code>{t('proof.computed', { value: actual })}</code>}
       </dd>
     </div>
   );
 }
 
 function ProofDetails({ round, address }: { round: Round; address: string }) {
+  const t = useT();
+  const { lang } = usePrefs();
+  const dateFormat = new Intl.DateTimeFormat(lang, {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    timeZone: 'UTC', timeZoneName: 'short', hourCycle: 'h23',
+  });
+  const time = (value: bigint) => {
+    const date = new Date(Number(value) * 1000);
+    return value && Number.isFinite(date.getTime()) ? dateFormat.format(date) : '—';
+  };
   const now = useClock();
   const { data, error: rpcError } = useRounds();
   const { clip, catalogReady, hidden, checking, error: catalogError } = useRoundFeed(round);
@@ -60,50 +73,50 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
   const evidenceHash = useEvidenceHash(evidence.bytes);
   const expectedClip = bytesToHex(round.clipHash);
   const expectedEvidence = bytesToHex(round.evidenceHash);
-  const winner = round.winningSide.__option === 'Some' ? sideName(round.winningSide.value) : '—';
+  const winner = round.winningSide.__option === 'Some' ? t(`side.${sideName(round.winningSide.value)}`) : '—';
   const fields = [
-    ['Line', `${round.line}.5`], ['Created', time(round.createdAt)],
-    ['Bets close / counting starts', time(round.betsCloseAt)], ['Counting ends', time(round.windowEndAt)],
-    ['Settlement deadline', time(round.settleDeadline)], ['Settled', time(round.settledAt)],
-    ['Under pool', `${formatSol(round.poolUnder)} SOL`], ['Over pool', `${formatSol(round.poolOver)} SOL`],
-    ['Bettors', round.bettors], ['Fee', `${formatSol(round.fee)} SOL`],
-    ['Fee collected', round.feeCollected ? 'Yes' : 'No'], ['Winning side', winner],
-    ['Settled count', round.settledAt ? round.count : '—'],
+    [t('proof.line'), `${round.line}.5`], [t('proof.created'), time(round.createdAt)],
+    [t('proof.betsClose'), time(round.betsCloseAt)], [t('proof.countingEnds'), time(round.windowEndAt)],
+    [t('proof.deadline'), time(round.settleDeadline)], [t('proof.settled'), time(round.settledAt)],
+    [t('proof.pool', { side: t('side.Under') }), `${formatSol(round.poolUnder)} SOL`], [t('proof.pool', { side: t('side.Over') }), `${formatSol(round.poolOver)} SOL`],
+    [t('proof.bettors'), round.bettors], [t('slip.fee'), `${formatSol(round.fee)} SOL`],
+    [t('proof.feeCollected'), round.feeCollected ? t('proof.yes') : t('proof.no')], [t('proof.winner'), winner],
+    [t('proof.settledCount'), round.settledAt ? round.count : '—'],
   ];
   return (
     <>
-      <Link className="text-link" to="/rounds">← All rounds</Link>
+      <Link className="text-link" to="/rounds">{t('rounds.back')}</Link>
       <header className="page-heading">
-        <div className="eyebrow">Round {round.id.toString()} <span className="phase">{phaseOf(round, now, data?.config?.challengeSecs).label}</span></div>
-        <h1>Round proof</h1>
-        {!preview && <a className="text-link" href={explorerLink('address', address)} target="_blank" rel="noreferrer">Round PDA on Solana Explorer ↗</a>}
+        <div className="eyebrow">{t('live.round', { n: round.id.toString() })} <span className="phase">{t(`phase.${phaseOf(round, now, data?.config?.challengeSecs).label}` as MessageKey)}</span></div>
+        <h1>{t('proof.title')}</h1>
+        {!preview && <a className="text-link" href={explorerLink('address', address)} target="_blank" rel="noreferrer">{t('proof.explorer')}</a>}
       </header>
-      <InlineError error={rpcError} prefix="RPC · " />
+      <InlineError error={rpcError} fallback="wallet.rpcError" />
       <div className="proof-grid">
         <section className="panel">
-          <div className="section-heading"><h2>Replay</h2></div>
+          <div className="section-heading"><h2>{t('proof.replay')}</h2></div>
           {aired && clip ? <Replay key={clip.id} clip={clip} overlay={evidence.data} />
-            : <div className="poster"><span>{hidden ? 'Feed hidden for fair play' : checking ? 'Feed unavailable' : aired ? 'Clip unavailable' : 'Clip airs when betting closes'}</span></div>}
+            : <div className="poster"><span>{hidden ? t('live.feedHidden') : checking ? t('live.feedUnavailable') : aired ? t('live.clipUnavailable') : t('proof.clipStandby')}</span></div>}
           <InlineError error={catalogError} />
-          {aired && catalogReady && !clip && !hidden && !checking && <p className="notice">No published clip matches this round’s clip hash.</p>}
-          <InlineError error={evidence.error} prefix="Evidence · " />
+          {aired && catalogReady && !clip && !hidden && !checking && <p className="notice">{t('live.noClip')}</p>}
+          <InlineError error={evidence.error} fallback="proof.evidenceError" />
         </section>
         <section className="panel proof-checks">
-          <h2>Commitments</h2>
-          {preview && <p className="muted">Preview fixtures have no on-chain commitments.</p>}
+          <h2>{t('proof.commitments')}</h2>
+          {preview && <p className="muted">{t('proof.preview')}</p>}
           <InlineError error={clipHash.error ?? evidenceHash.error} />
           <dl>
-            <Check label="Clip SHA-256" expected={!preview ? expectedClip : undefined} actual={clipHash.data} />
-            <Check label="Evidence SHA-256" expected={!preview && published(expectedEvidence) ? expectedEvidence : undefined} actual={evidenceHash.data} />
-            <Check label="Vehicle count" expected={!preview && round.settledAt ? String(round.count) : undefined}
+            <Check label={t('proof.clipHash')} expected={!preview ? expectedClip : undefined} actual={clipHash.data} />
+            <Check label={t('proof.evidenceHash')} expected={!preview && published(expectedEvidence) ? expectedEvidence : undefined} actual={evidenceHash.data} />
+            <Check label={t('proof.vehicleCount')} expected={!preview && round.settledAt ? String(round.count) : undefined}
               actual={evidence.data ? String(evidence.data.result.count) : undefined} />
           </dl>
         </section>
       </div>
       <section className="panel proof-fields">
-        <h2>{preview ? 'Sample round details' : 'On-chain round details'}</h2>
+        <h2>{preview ? t('proof.sampleDetails') : t('proof.details')}</h2>
         <dl>
-          {!hidden && !checking && <div><dt>Camera</dt><dd><ShortAddress value={round.camera} /></dd></div>}
+          {!hidden && !checking && <div><dt>{t('live.camera')}</dt><dd><ShortAddress value={round.camera} /></dd></div>}
           {fields.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
         </dl>
       </section>
@@ -112,17 +125,18 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
 }
 
 export function Proof() {
+  const t = useT();
   const { id = '' } = useParams();
   const parsed = /^\d{1,20}$/.test(id) ? BigInt(id) : undefined;
   const valid = parsed !== undefined && parsed <= 0xffff_ffff_ffff_ffffn;
   const { data, error, isLoading } = useRound(valid ? parsed : undefined);
   return (
     <>
-      <InlineError error={error} prefix="RPC · " />
+      <InlineError error={error} fallback="wallet.rpcError" />
       {data ? <ProofDetails key={data.address} round={data.data} address={data.address} /> : (
-        <section className="panel empty"><h1>Round proof</h1>
-          <p>{isLoading ? 'Loading round…' : error ? 'Round is unavailable.' : 'Round not found.'}</p>
-          <Link className="text-link" to="/rounds">← All rounds</Link>
+        <section className="panel empty"><h1>{t('proof.title')}</h1>
+          <p>{isLoading ? t('proof.loading') : error ? t('proof.unavailable') : t('proof.notFound')}</p>
+          <Link className="text-link" to="/rounds">{t('rounds.back')}</Link>
         </section>
       )}
     </>
