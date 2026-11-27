@@ -29,8 +29,8 @@ function remember(key: string, value: string) {
   }
 }
 
-const initialLang = (): Lang =>
-  stored('crossline-lang', ['en', 'tr'] as const) ?? (navigator.language?.toLowerCase().startsWith('tr') ? 'tr' : 'en');
+// English by default; a visitor's own choice is remembered.
+const initialLang = (): Lang => stored('crossline-lang', ['en', 'tr'] as const) ?? 'en';
 const initialTheme = (): Theme =>
   stored('crossline-theme', ['light', 'dark'] as const)
   ?? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
