@@ -1,0 +1,134 @@
+[
+  {
+    "id": "00001.08750",
+    "name": "tfl-00001.08750",
+    "title": "Hyde Park Corner / Park Lane",
+    "view": "Constitution Hill",
+    "city": "London",
+    "country": "GB",
+    "width": 352,
+    "height": 288,
+    "fallbackLine": 2,
+    "count": {
+      "axis": "y",
+      "pos": 0.62,
+      "roi": [
+        0,
+        0.12,
+        0.72,
+        0.9
+      ]
+    },
+    "videoUrl": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.08750.mp4"
+  },
+  {
+    "id": "00001.07387",
+    "name": "tfl-00001.07387",
+    "title": "Euston Road / Conway Street",
+    "view": "West, A501 towards Paddington",
+    "city": "London",
+    "country": "GB",
+    "width": 352,
+    "height": 288,
+    "fallbackLine": 3,
+    "count": {
+      "axis": "y",
+      "pos": 0.6,
+      "roi": [
+        0,
+        0.2,
+        1,
+        0.9
+      ]
+    },
+    "videoUrl": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07387.mp4"
+  },
+  {
+    "id": "00001.06510",
+    "name": "tfl-00001.06510",
+    "title": "Baylis Road / Westminster Bridge Road",
+    "view": "West, Lower Marsh",
+    "city": "London",
+    "country": "GB",
+    "width": 352,
+    "height": 288,
+    "fallbackLine": 1,
+    "count": {
+      "axis": "y",
+      "pos": 0.65,
+      "roi": [
+        0.1,
+        0.2,
+        0.9,
+        0.9
+      ]
+    },
+    "videoUrl": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06510.mp4"
+  },
+  {
+    "id": "00001.07367",
+    "name": "tfl-00001.07367",
+    "title": "Marylebone Road / York Gate",
+    "view": "Allsop Place junction",
+    "city": "London",
+    "country": "GB",
+    "width": 352,
+    "height": 288,
+    "fallbackLine": 2,
+    "count": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0.15,
+        0.18,
+        1,
+        0.9
+      ]
+    },
+    "videoUrl": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07367.mp4"
+  },
+  {
+    "id": "00001.06500",
+    "name": "tfl-00001.06500",
+    "title": "Chelsea Embankment / Royal Hospital Road",
+    "view": "Albert Bridge",
+    "city": "London",
+    "country": "GB",
+    "width": 352,
+    "height": 288,
+    "fallbackLine": 1,
+    "count": {
+      "axis": "y",
+      "pos": 0.6,
+      "roi": [
+        0.15,
+        0.2,
+        1,
+        0.9
+      ]
+    },
+    "videoUrl": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06500.mp4"
+  },
+  {
+    "id": "00001.04245",
+    "name": "tfl-00001.04245",
+    "title": "Blackfriars Road / St George's Circus",
+    "view": "East, Borough Road",
+    "city": "London",
+    "country": "GB",
+    "width": 352,
+    "height": 288,
+    "fallbackLine": 3,
+    "count": {
+      "axis": "x",
+      "pos": 0.5,
+      "roi": [
+        0,
+        0.2,
+        1,
+        0.9
+      ]
+    },
+    "videoUrl": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.04245.mp4"
+  }
+]

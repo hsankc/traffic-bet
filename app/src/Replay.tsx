@@ -16,8 +16,8 @@ function nearestFrame(frames: { t: number }[], time: number) {
   return time - frames[low - 1].t <= frames[low].t - time ? low - 1 : low;
 }
 
-export function Replay({ clip, overlay, startsAt, endsAt, children }: {
-  clip: Clip; overlay?: OverlayData; startsAt?: number; endsAt?: number; children?: ReactNode;
+export function Replay({ clip, overlay, startsAt, endsAt, loop, children }: {
+  clip: Clip; overlay?: OverlayData; startsAt?: number; endsAt?: number; loop?: boolean; children?: ReactNode;
 }) {
   const t = useT();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -78,7 +78,7 @@ export function Replay({ clip, overlay, startsAt, endsAt, children }: {
     <div className="replay">
       <div className="replay-picture" style={{ aspectRatio: `${width} / ${height}`, width: `min(100%, ${56.25 * width / height}cqw)` }}>
         <video ref={videoRef} src={clipUrl(clip)} muted playsInline
-          onError={() => setError(true)} controls={startsAt === undefined} autoPlay={startsAt !== undefined}
+          onError={() => setError(true)} controls={startsAt === undefined && !loop} autoPlay={startsAt !== undefined || loop} loop={loop}
           aria-label={clip.title} />
         <canvas ref={canvasRef} width={width} height={height} aria-hidden="true" />
       </div>

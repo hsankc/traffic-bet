@@ -11,6 +11,25 @@ export interface Frame {
 
 export type Roi = [x0: number, y0: number, x1: number, y1: number];
 
+export async function probeVideo(path: string): Promise<{ width: number; height: number; duration: number }> {
+  if (!ffmpegPath) throw new Error('ffmpeg-static has no binary for this platform');
+
+  const ffmpeg = spawn(ffmpegPath, ['-hide_banner', '-i', path], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  ffmpeg.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk; });
+  // With no output specified, ffmpeg exits non-zero after printing stream metadata.
+  await once(ffmpeg, 'close');
+  const duration = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(stderr);
+  const stream = /^\s*Stream #.*?: Video: ([^\r\n]*)/m.exec(stderr);
+  const size = /,\s+(\d+)x(\d+)(?=[\s,]|$)/.exec(stream?.[1] ?? '');
+  if (!duration || !size) throw new Error(`Cannot probe video "${path}": ${stderr.trim()}`);
+  return {
+    width: Number(size[1]),
+    height: Number(size[2]),
+    duration: Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3]),
+  };
+}
+
 export function pixelRoi({ width, height }: Frame, [x0, y0, x1, y1]: Roi) {
   const left = Math.floor(x0 * width);
   const top = Math.floor(y0 * height);

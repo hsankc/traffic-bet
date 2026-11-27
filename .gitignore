@@ -11,3 +11,4 @@ collab/logs/
 test-ledger/
 oracle/models/*.onnx
 *.tsbuildinfo
+/.evidence-worktree/

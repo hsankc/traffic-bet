@@ -95,6 +95,20 @@ export async function loadRoundMaterial(clip: ClipConfig) {
 export const nowSecs = () => Math.floor(Date.now() / 1000);
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Retries a re-entrant step when the public RPC rate-limits or times out. */
+export async function retry<T>(fn: () => Promise<T>, tries = 8, anyError = false): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const text = `${(err as Error).message} ${((err as { cause?: Error }).cause)?.message ?? ''}`;
+      if (attempt >= tries || (!anyError && !/429|too many|fetch failed|websocket|timed? ?out|econnreset|blockhash|node is behind/i.test(text))) throw err;
+      console.log(`retrying after: ${text.slice(0, 90)}`);
+      await sleep(Math.min(30_000, 2500 * 2 ** attempt));
+    }
+  }
+}
+
 export function numArg(name: string, fallback: number): number {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? Number(process.argv[i + 1]) : fallback;

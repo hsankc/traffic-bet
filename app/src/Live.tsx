@@ -1,15 +1,16 @@
 import { useState, type ReactNode } from 'react';
 import { useConnectedWallet } from '@solana/kit-plugin-wallet/react';
 import { isAddress, type Address } from '@solana/kit';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { bytesToHex, getPlaceBetInstructionAsync, RoundStatus, Side, type Round } from '../../client/src/index';
 import { clipTitle, FairPlayNotice } from './Cameras';
 import { useExistingBet, useRounds } from './chain';
 import { isNearby, locationLabel } from './geo';
-import { clipUrl, useCameraDirectory, useClipCatalog, useEvidence, useRoundFeed, type Clip } from './media';
+import { clipUrl, useCameraDirectory, useEvidence, useRoundFeed, type Clip } from './media';
+import { Board, LiveFeed, orderRounds, StatsPanel } from './LiveBoard';
 import { preview } from './config';
 import { Replay } from './Replay';
-import { formatSol, nowSeconds, parseSol, phaseOf, poolFor, roundPath, sideName, useClock } from './round';
+import { clockText, formatSol, nowSeconds, parseSol, phaseOf, poolFor, roundPath, sideName, useClock } from './round';
 import { InlineError, LocalizedError, ShortAddress, TransactionStatus, useTransaction } from './Wallet';
 import { walletClient } from './wallet-client';
 import { useT } from './prefs';
@@ -17,11 +18,6 @@ import type { MessageKey } from './i18n';
 
 const sides = [Side.Under, Side.Over];
 const quickStakes = ['0.01', '0.05', '0.1', '0.5'];
-
-const clockText = (seconds: number) => {
-  const s = Math.max(0, Math.ceil(seconds));
-  return [Math.floor(s / 60), s % 60].map((value) => String(value).padStart(2, '0')).join(':');
-};
 
 /** Pari-mutuel payout per 1 SOL staked on `side` if `extra` more lamports joined that side. */
 function multiplier(round: Round, side: Side, feeBps: number, extra = 0n) {
@@ -176,8 +172,8 @@ function Pools({ round, feeBps }: { round: Round; feeBps: number }) {
 
 function RecentRounds({ rounds }: { rounds: { address: Address; data: Round }[] }) {
   const t = useT();
-  const catalog = useClipCatalog();
-  const byHash = new Map(catalog.data?.map((clip) => [clip.sha256?.toLowerCase(), clip]));
+  const { rows } = useCameraDirectory();
+  const byCamera = new Map(rows.map((row) => [row.publicKey, row]));
   if (rounds.length === 0) return null;
   return (
     <section className="recent" aria-labelledby="recent-title">
@@ -187,14 +183,15 @@ function RecentRounds({ rounds }: { rounds: { address: Address; data: Round }[] 
       </div>
       <ol className="recent-list">
         {rounds.map(({ address, data }) => {
-          const clip = byHash.get(bytesToHex(data.clipHash));
-          const hidden = isNearby(clip?.country);
+          const row = byCamera.get(data.camera);
+          const clip = row?.clip;
+          const hidden = row?.hidden ?? false;
           const winner = data.winningSide.__option === 'Some' && data.status === RoundStatus.Settled ? data.winningSide.value : undefined;
           return (
             <li key={address}>
               <Link className="recent-item" to={roundPath(data.id)}>
                 <span className="muted">#{data.id.toString()}</span>
-                <span className="recent-place">{hidden ? t('live.hiddenNear') : clip ? clip.city === 'Undisclosed' ? clipTitle(clip, t) : clip.city : t('live.camera')}</span>
+                <span className="recent-place">{hidden ? t('live.hiddenNear') : row?.live ? row.live.title : clip ? clip.city === 'Undisclosed' ? clipTitle(clip, t) : clip.city : t('live.camera')}</span>
                 {winner !== undefined ? (
                   <>
                     <span className="recent-score"><b>{data.count}</b> / {data.line}.5</span>
@@ -224,26 +221,34 @@ function LiveRound({ round, address, feeBps, hostShareBps, challengeSecs, refres
   const end = Number(round.windowEndAt);
   const betting = phase.label === 'Betting';
   const aired = now >= close;
-  const { clip, country, hidden, checking, catalogReady, error, name, locationLoading } = useRoundFeed(round);
+  const { clip, liveCam, country, hidden, checking, catalogReady, error, name, locationLoading } = useRoundFeed(round);
+  const waiting = Boolean(liveCam) && round.status === RoundStatus.Open && now >= close;
   const { rows } = useCameraDirectory();
   const hiddenCameras = new Set(rows.filter((camera) => camera.hidden).map((camera) => camera.publicKey));
   if (hidden) hiddenCameras.add(round.camera);
   const evidence = useEvidence(clip, aired);
   const settled = round.winningSide.__option === 'Some' && phase.label !== 'Void';
-  const placeCountry = clip?.country ?? country ?? 'XX';
-  const place = !hidden && !checking && (clip || country)
-    ? placeCountry === 'XX' ? t('cameras.undisclosed') : locationLabel(clip?.city, placeCountry)
+  const placeCountry = clip?.country ?? liveCam?.country ?? country ?? 'XX';
+  const place = !hidden && !checking && (clip || liveCam || country)
+    ? placeCountry === 'XX' ? t('cameras.undisclosed') : locationLabel(clip?.city ?? liveCam?.city, placeCountry)
     : undefined;
-  const chips = <StageChips live={phase.label === 'Counting'} status={phase.label} place={place} line={round.line} />;
+  const phaseLabel = waiting ? 'Waiting' : phase.label;
+  const chips = <StageChips live={phase.label === 'Counting' || (Boolean(liveCam) && !settled && !waiting)} status={phaseLabel} place={place} line={round.line} />;
   return (
     <>
       <div className="live-heading">
         <div>
-          <div className="eyebrow"><i /> {t('live.round', { n: round.id.toString() })} <span className="phase">{t(`phase.${phase.label}` as MessageKey)}</span></div>
-          <h1>{hidden ? t('live.hiddenTitle') : clip ? clipTitle(clip, t) : name ?? t('live.title')}</h1>
+          <div className="eyebrow"><i /> {t('live.round', { n: round.id.toString() })} <span className="phase">{t(`phase.${phaseLabel}` as MessageKey)}</span></div>
+          <h1>{hidden ? t('live.hiddenTitle') : liveCam ? liveCam.title : clip ? clipTitle(clip, t) : name ?? t('live.title')}</h1>
           <p className="line"><b>{t('live.overWins', { n: round.line + 1 })}</b><span>{t('live.underWins', { n: round.line })}</span></p>
         </div>
-        {phase.endsAt !== undefined && (
+        {waiting && (
+          <div className="clock">
+            <span>{t('live.waitingFor')}</span>
+            <strong role="timer" aria-label={`${t('live.waitingFor')} ${clockText(now - close)}`}>{clockText(now - close)}</strong>
+          </div>
+        )}
+        {!waiting && phase.endsAt !== undefined && (
           <Countdown now={now} endsAt={phase.endsAt}
             startedAt={betting ? Number(round.createdAt) : phase.label === 'Counting' ? close : Number(round.settledAt)}
             label={betting ? t('live.betsClose') : phase.label === 'Counting' ? t('live.countingEnds') : t('live.payoutsIn')} />
@@ -254,7 +259,11 @@ function LiveRound({ round, address, feeBps, hostShareBps, challengeSecs, refres
       {checking && !hidden && <p className="notice">{locationLoading ? t('live.checking') : t('live.locUnavailable')}</p>}
       <div className="live-grid">
         <section className="panel broadcast" aria-label={t('live.feed')}>
-          {aired && clip ? (
+          {liveCam && !settled ? (
+            <LiveFeed cam={liveCam}>{chips}</LiveFeed>
+          ) : liveCam && clip ? (
+            <Replay key={clip.id} clip={clip} overlay={evidence.data} loop>{chips}</Replay>
+          ) : aired && clip ? (
             <Replay key={clip.id} clip={clip} overlay={evidence.data} startsAt={close} endsAt={end}>{chips}</Replay>
           ) : (
             <Standby clip={hidden || checking ? undefined : clip}
@@ -264,7 +273,8 @@ function LiveRound({ round, address, feeBps, hostShareBps, challengeSecs, refres
             </Standby>
           )}
           <InlineError error={error} />
-          {aired && catalogReady && !clip && !hidden && !checking && <p className="notice">{t('live.noClip')}</p>}
+          {aired && catalogReady && !clip && !liveCam && !hidden && !checking && <p className="notice">{t('live.noClip')}</p>}
+          {liveCam && !settled && !hidden && !checking && <p className="feed-note">{t('live.feedNote')}</p>}
           <InlineError error={evidence.error} fallback="proof.evidenceError" />
           {settled && round.winningSide.__option === 'Some' && (
             <div className="result">
@@ -283,6 +293,7 @@ function LiveRound({ round, address, feeBps, hostShareBps, challengeSecs, refres
         <BetPanel key={wallet?.account.address} round={round} address={address} feeBps={feeBps}
           betting={betting && !hidden && !checking} refresh={refresh} />
       </div>
+      {liveCam && <StatsPanel cam={liveCam} line={round.line} />}
       <RecentRounds rounds={recent} />
     </>
   );
@@ -291,13 +302,21 @@ function LiveRound({ round, address, feeBps, hostShareBps, challengeSecs, refres
 export function Live() {
   const t = useT();
   const { data, error, isLoading, mutate } = useRounds();
-  const current = data?.rounds[0];
+  const [params, setParams] = useSearchParams();
+  const now = useClock(1000);
+  const rounds = data?.rounds ?? [];
+  const wanted = params.get('round');
+  // Default view: the open round that closes soonest, else the newest round.
+  const current = rounds.find(({ data: round }) => round.id.toString() === wanted) ?? orderRounds(rounds, now)[0];
   return (
     <>
       <InlineError error={error} fallback="wallet.rpcError" />
-      {current && data.config ? (
-        <LiveRound key={current.address} round={current.data} address={current.address} refresh={mutate}
-          recent={data.rounds.slice(1, 9)} {...data.config} />
+      {current && data?.config ? (
+        <>
+          <Board rounds={rounds} selected={current.data.id} onSelect={(id) => setParams({ round: id.toString() }, { replace: true })} />
+          <LiveRound key={current.address} round={current.data} address={current.address} refresh={mutate}
+            recent={rounds.filter(({ address }) => address !== current.address).slice(0, 8)} {...data.config} />
+        </>
       ) : (
         <section className="panel empty">
           <h1>{t('live.title')}</h1>

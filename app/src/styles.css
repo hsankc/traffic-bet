@@ -442,3 +442,45 @@ fieldset:disabled .side-toggle span, fieldset:disabled .amount { opacity: .65; c
   .intro-mark .car, .intro-mark .skid { display: none; }
 }
 .wordmark-text b, .intro-word b { color: var(--accent-text); font-weight: inherit; }
+
+/* Live board, feed and camera stats */
+.board { margin-bottom: 20px; }
+.board-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 10px; }
+.board-head h2 { margin: 0; font-size: 1.0625rem; }
+.board-list { display: grid; grid-auto-flow: column; grid-auto-columns: min(78%, 232px); gap: 12px; margin: 0; padding: 2px 2px 10px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.board-list > li { min-width: 0; scroll-snap-align: start; }
+.board-card { display: grid; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.board-card:hover { border-color: var(--border-strong); }
+.board-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.board-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--stage); color: #6d6858; overflow: hidden; }
+.board-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .85; }
+.board-thumb i { font-style: normal; font-size: 1.5rem; }
+.board-stage { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 9px; overflow: hidden; border-radius: 999px; background: rgba(5, 5, 5, .82); color: #f4efe3; font-size: .6875rem; font-weight: 750; letter-spacing: .03em; text-overflow: ellipsis; white-space: nowrap; }
+.board-stage.betting { background: var(--accent); color: var(--on-accent); }
+.board-stage.settled { background: rgba(5, 5, 5, .9); color: var(--accent-bright); }
+.board-body { display: grid; gap: 2px; min-width: 0; padding: 10px 12px 12px; }
+.board-body strong { overflow: hidden; font-size: .9375rem; text-overflow: ellipsis; white-space: nowrap; }
+.board-body .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; color: var(--ink-2); }
+.feed-line { position: absolute; z-index: 1; pointer-events: none; border: 0 dashed var(--accent-bright); filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
+.feed-line.y { left: 0; right: 0; border-top-width: 2px; }
+.feed-line.x { top: 0; bottom: 0; border-left-width: 2px; }
+.feed-credit { position: absolute; z-index: 2; right: 10px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(5, 5, 5, .7); color: #cfc8b6; font-size: .6875rem; font-weight: 600; pointer-events: none; }
+.feed-note { margin: 10px 20px; color: var(--muted); font-size: .8125rem; }
+.stats { margin-top: 20px; padding: 18px 20px; }
+.stats-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 12px; }
+.stats-head h2 { margin: 0; font-size: 1.0625rem; }
+.spark { display: block; width: 100%; height: 96px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.spark .bar.over { fill: var(--over); }
+.spark .bar.under { fill: var(--under); }
+.spark .bar-line { stroke: var(--ink); stroke-width: .5; vector-effect: non-scaling-stroke; }
+.stats-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+.stats-tiles > div { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.stats-tiles dt { margin: 0; }
+.stats-tiles dd { margin: 2px 0 0; color: var(--ink); font-size: 1.375rem; font-weight: 760; letter-spacing: -.02em; }
+@media (max-width: 560px) {
+  .stats { padding: 14px 16px; }
+  .stats-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .feed-note { margin-inline: 16px; }
+  .feed-credit { right: 8px; bottom: 6px; }
+}

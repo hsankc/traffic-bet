@@ -54,3 +54,18 @@ Codex appends a short note (max 15 lines) after each task.
 - Run `npm -w app run dev` and open `/traffic-bet/?mock=1#/`. Use EN/TR in the header. Add `&country=US` before the hash to check the fair-play notice.
 - `npm -w app run build` passed. Chrome checked every mock route, proof variants, Host validation, copy status, wallet preview, and replay errors.
 - External errors use localized fallback messages. Real wallet and devnet transaction paths were outside mock verification.
+
+## L1 — TfL JamCam plumbing for DEMO live mode
+
+- `oracle/src/tfl.ts` exports `listCameras`, `getCamera`, `headClip`, `downloadClip`, and `waitForNewClip`. Powered by TfL Open Data.
+- `oracle/src/publish.ts` exports `EVIDENCE_BRANCH`, `EVIDENCE_RAW_BASE`, `evidenceDir`, `syncEvidence`, `readEvidenceFile`, and `publishFiles`. `.gitignore` excludes the archive worktree.
+- `oracle/src/stats.ts` exports `suggestLine`, `addResult`, `parseStats`, and `statsPath`. Added `oracle/src/{publish,stats}.selftest.ts`.
+- `oracle/src/pipeline.ts` exports `countClip`, used by `oracle/src/count.ts` for YOLOX. `oracle/src/frames.ts` exports `probeVideo`.
+- From the repo root, run `npx -w oracle tsc --noEmit -p .`, `npx tsx oracle/src/stats.selftest.ts`, and `npx tsx oracle/src/publish.selftest.ts`. All passed. Git tests used a disposable local origin.
+- `npm -w oracle run count -- highway-a` returned 4 and reproduced the bundled evidence byte for byte.
+- Live smoke result: `TypeError: fetch failed` (`connect EACCES` to `api.tfl.gov.uk:443` after retries). The live camera and clip checks still need a network-enabled run.
+- Mocked TfL requests passed. The local `highway-a` probe returned `1280x720`, `6.59 s`.
+D1 / S1 — demo script and submission texts
+Files: docs/DEMO.md, docs/SUBMISSION.md
+How to run: Documentation only; no runtime command required. Follow the pre-recording checklist in docs/DEMO.md.
+Open problems: Demo video link remains TODO; use the TfL live round when available, otherwise record the labeled bundled replay fallback.

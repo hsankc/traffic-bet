@@ -5,7 +5,8 @@ Crossline is a Solana devnet demo where players stake test SOL on whether the ve
 - [Live app](https://hsankc.github.io/traffic-bet/)
 - [Program on Solana Explorer (devnet)](https://explorer.solana.com/address/DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D?cluster=devnet)
 - Program ID `DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D`
-- Devnet deployment: pending
+- Devnet deployment: **deployed**. Program `DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D`, upgrade authority is the operator wallet `BuiNfCgpr2LH4qhxGomdaEW5FYpPFUJhYdstkeWUfbb1`, ProgramData `3fHvQSSB9apgKsm5occf5qATYH318ZX6J6JPAYdXnWfH`, last deployed in slot 527003432. [Program](https://explorer.solana.com/address/DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D?cluster=devnet) · [ProgramData](https://explorer.solana.com/address/3fHvQSSB9apgKsm5occf5qATYH318ZX6J6JPAYdXnWfH?cluster=devnet) · [Config account](https://explorer.solana.com/address/HPciMxxfksY56GKFxXRa1aWrVmv8SiL2MzU73RhQeSF6?cluster=devnet)
+- Live data: real London traffic cameras (TfL JamCams), rounds run by `npm -w oracle run live`. Powered by TfL Open Data.
 
 ## How a round works
 
@@ -218,20 +219,15 @@ The 11 LiteSVM tests load `target/deploy/traffic_bet.so` built by Anchor. `clien
 
 ### Devnet operator workflow
 
-The lead deploys to the devnet configured in `Anchor.toml` with a funded deployer wallet and the program keypair for the published ID. The matching deployment keypair is needed to create the program at that address. [Anchor CLI deployment reference](https://www.anchor-lang.com/docs/references/cli)
+The program is deployed to devnet (see the top of this file). `scripts/deploy-devnet.sh` uploads the binary through a resumable buffer, because the public devnet RPC rate-limits large uploads (HTTP 429); it needs the program keypair under `target/deploy/` and about 2.2 SOL. Keypairs stay in the ignored `keys/` and `target/` folders.
+
+After a deploy, set up the config and the cameras once (idempotent), then run the oracle. The oracle defaults to devnet and signs with `KEYPAIR` or the user's `.config/solana/id.json`. Demo bots use the operator's test SOL for funding and store their keys in the ignored `keys/bots/` directory.
 
 ```sh
-anchor deploy
-```
-
-**Integration status.** The Rust program requires the camera account and host fee share. The checked-in IDL, generated client, and oracle still use the earlier interface. The lead needs to refresh the checked-in IDL from the build, regenerate the client, update `setup` to pass `hostShareBps` and register and approve the demo cameras, and update the round loop to use their PDA addresses. The operator also needs published evidence for each catalog clip before the loop can use it. The on-chain fee split takes effect when someone submits `collect_fee`, which the current loop does not call.
-
-These operator commands are defined in the workspace. Run setup after deployment and interface alignment, then run the oracle and optional demo bettors in separate terminals. The oracle defaults to devnet and loads the operator signer from `KEYPAIR` or the user's `.config/solana/id.json`. Demo bots use the operator's test SOL for funding and store their keys in the ignored `keys/bots/` directory.
-
-```sh
-npm -w oracle run setup
-npm -w oracle start
-npm -w oracle run bots
+CLUSTER=devnet npm -w oracle run setup   # config + 4 demo cameras + 6 live TfL cameras, each with its own host wallet
+CLUSTER=devnet npm -w oracle run live    # live mode: rounds on the next clip of real TfL cameras
+CLUSTER=devnet npm -w oracle start       # replay mode: rounds on the bundled demo clips
+CLUSTER=devnet npm -w oracle run bots    # optional demo bettors
 ```
 
 The counting command also works independently of deployment. Replace `<clip>` with a catalog ID such as `highway-a` or `street-b`.
@@ -240,13 +236,28 @@ The counting command also works independently of deployment. Replace `<clip>` wi
 npm -w oracle run count -- <clip>
 ```
 
+### Live mode
+
+Live mode runs rounds on real, continuously updated public cameras: the 889 TfL JamCams in London publish a fresh ~10 second clip about every five minutes. Six of them are registered as cameras (`app/public/live/cameras.json`, country `GB`).
+
+1. **Open.** For a camera the oracle opens a round whose `clip_hash` is `sha256("tfl:<camera id>:<bets close, unix seconds>")`, a commitment to the source and the cut-off. The line is the rounded median of the camera's last counts (`oracle/src/stats.ts`). Bets stay open until shortly before the camera's next clip is due.
+2. **Wait.** After bets close the oracle polls the camera's clip with `HEAD` until its `Last-Modified` is newer than the cut-off by a safety margin. Nobody, including the oracle, has seen that clip when bets close.
+3. **Count and archive.** The oracle downloads the clip, counts vehicles with YOLOX, and pushes the clip, the evidence file (every box, plus the TfL `Last-Modified`, ETag and clip SHA-256) and the camera's stats to the public `evidence` branch of this repository. The web app reads them from `raw.githubusercontent.com`.
+4. **Settle.** The oracle writes the count and the evidence file's SHA-256 on-chain. If no new clip arrives before the settle deadline, anyone can call `expire_round` and everyone is refunded; the oracle sweeps expired rounds itself.
+
+The **Live** page lists every open round, any camera, so a bet can be placed at any time. While a round is open the feed is the camera's latest clip on repeat; after settlement it is the counted clip with the detector's boxes. The stats panel shows the last counts, average, median and the Over hit rate. Every proof page re-computes the source commitment, the clip hash, the evidence hash and the count in the browser.
+
+What this does and does not prove: the commitment fixes which camera and which cut-off a round used; the `Last-Modified` in the evidence shows the counted clip was published after bets closed (checked against TfL's own header, not signed by TfL); the count is derived from the published boxes by deterministic code, but whether the boxes match the video is checked by eye. A single oracle still decides; the challenge window and the admin void are the safety net.
+
+The 889 cameras are open data; this demo registers six. Data: [TfL Open Data](https://tfl.gov.uk/info-for/open-data-users/), "Powered by TfL Open Data". The archive keeps only the last 20 rounds per camera.
+
 ## Using the app
 
 Set a Wallet Standard wallet that supports Solana version 0 transactions to devnet and select it in **Live**. For test SOL, request an airdrop for your public wallet address on the [Solana Devnet Faucet](https://faucet.solana.com/).
 
 | View              | What to do                                                                                                                                                                               |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Live**          | Check the line, countdown, and both pools. Select Over or Under, enter a test SOL stake, and confirm in your wallet while betting is open. Watch the clip and count once betting closes. |
+| **Live**          | Pick any open round on the board, check the line, countdown, pools and the camera's recent counts. Select Over or Under, enter a test SOL stake, and confirm in your wallet while betting is open. After settlement the counted clip replays with the boxes. |
 | **Cameras**       | Planned directory of approved cameras with country codes and the time-zone filter.                                                                                                       |
 | **My bets**       | Review the connected wallet's bets and claim eligible payouts or refunds.                                                                                                                |
 | **Proof**         | Open a round from **Rounds** to replay its clip and compare the evidence, hashes, and count.                                                                                             |
@@ -258,7 +269,7 @@ All project code in this repository was written during the Dev3pack Solana hacka
 
 ## Credits and disclaimer
 
-Demo clips are available under the [Pexels license](https://www.pexels.com/license/).
+Demo clips are available under the [Pexels license](https://www.pexels.com/license/). Live-mode clips and camera names come from [TfL Open Data](https://tfl.gov.uk/info-for/open-data-users/) (Open Government Licence): Powered by TfL Open Data.
 
 - `highway-a` — Pexels video 33763771 (free license)
 - `street-b` — Pexels video 12294370 (free license)

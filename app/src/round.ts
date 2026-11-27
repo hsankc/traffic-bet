@@ -3,6 +3,11 @@ import { RoundStatus, Side, type Round } from '../../client/src/index';
 
 export const nowSeconds = () => Date.now() / 1000;
 
+export const clockText = (seconds: number) => {
+  const s = Math.max(0, Math.ceil(seconds));
+  return [Math.floor(s / 60), s % 60].map((value) => String(value).padStart(2, '0')).join(':');
+};
+
 export function useClock(interval = 1000) {
   const [now, setNow] = useState(nowSeconds);
   useEffect(() => {

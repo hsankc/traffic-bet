@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { bytesToHex, type Round } from '../../client/src/index';
 import { useRound, useRounds } from './chain';
 import { explorerLink, preview } from './config';
-import { useRoundFeed, useClipHash, useEvidence, useEvidenceHash } from './media';
+import { useRoundFeed, useClipHash, useEvidence, useEvidenceHash, useSourceCommitment } from './media';
 import { Replay } from './Replay';
 import { formatSol, phaseOf, roundPath, sideName, useClock } from './round';
 import { InlineError, ShortAddress } from './Wallet';
@@ -66,11 +66,13 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
   };
   const now = useClock();
   const { data, error: rpcError } = useRounds();
-  const { clip, catalogReady, hidden, checking, error: catalogError } = useRoundFeed(round);
+  const { clip, liveCam, catalogReady, hidden, checking, error: catalogError } = useRoundFeed(round);
   const aired = now >= Number(round.betsCloseAt);
   const evidence = useEvidence(clip, aired);
   const clipHash = useClipHash(aired ? clip : undefined);
   const evidenceHash = useEvidenceHash(evidence.bytes);
+  const sourceCommit = useSourceCommitment(liveCam, round);
+  const source = (evidence.data?.evidence as { source?: { clipSha256?: string; lastModified?: number; lastModifiedIso?: string } } | undefined)?.source;
   const expectedClip = bytesToHex(round.clipHash);
   const expectedEvidence = bytesToHex(round.evidenceHash);
   const winner = round.winningSide.__option === 'Some' ? t(`side.${sideName(round.winningSide.value)}`) : '—';
@@ -82,6 +84,10 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
     [t('proof.bettors'), round.bettors], [t('slip.fee'), `${formatSol(round.fee)} SOL`],
     [t('proof.feeCollected'), round.feeCollected ? t('proof.yes') : t('proof.no')], [t('proof.winner'), winner],
     [t('proof.settledCount'), round.settledAt ? round.count : '—'],
+    ...(liveCam && source?.lastModified ? [
+      [t('proof.clipTime'), source.lastModifiedIso ?? time(BigInt(source.lastModified))],
+      [t('proof.afterCutoff'), source.lastModified > Number(round.betsCloseAt) ? t('proof.yes') : t('proof.no')],
+    ] : []),
   ];
   return (
     <>
@@ -98,7 +104,7 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
           {aired && clip ? <Replay key={clip.id} clip={clip} overlay={evidence.data} />
             : <div className="poster"><span>{hidden ? t('live.feedHidden') : checking ? t('live.feedUnavailable') : aired ? t('live.clipUnavailable') : t('proof.clipStandby')}</span></div>}
           <InlineError error={catalogError} />
-          {aired && catalogReady && !clip && !hidden && !checking && <p className="notice">{t('live.noClip')}</p>}
+          {aired && catalogReady && !clip && !liveCam && !hidden && !checking && <p className="notice">{t('live.noClip')}</p>}
           <InlineError error={evidence.error} fallback="proof.evidenceError" />
         </section>
         <section className="panel proof-checks">
@@ -106,7 +112,14 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
           {preview && <p className="muted">{t('proof.preview')}</p>}
           <InlineError error={clipHash.error ?? evidenceHash.error} />
           <dl>
-            <Check label={t('proof.clipHash')} expected={!preview ? expectedClip : undefined} actual={clipHash.data} />
+            {liveCam ? (
+              <>
+                <Check label={t('proof.sourceCommit')} expected={!preview ? expectedClip : undefined} actual={sourceCommit.data} />
+                <Check label={t('proof.clipFile')} expected={source?.clipSha256} actual={clipHash.data} />
+              </>
+            ) : (
+              <Check label={t('proof.clipHash')} expected={!preview ? expectedClip : undefined} actual={clipHash.data} />
+            )}
             <Check label={t('proof.evidenceHash')} expected={!preview && published(expectedEvidence) ? expectedEvidence : undefined} actual={evidenceHash.data} />
             <Check label={t('proof.vehicleCount')} expected={!preview && round.settledAt ? String(round.count) : undefined}
               actual={evidence.data ? String(evidence.data.result.count) : undefined} />
