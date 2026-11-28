@@ -1,7 +1,7 @@
 import catalog from '../../collab/streams.json';
 import { sha256Hex, type CountParams } from './counting.ts';
 
-export type StreamZone = Pick<CountParams, 'axis' | 'pos'> & { roi: [number, number, number, number] };
+export type StreamZone = Pick<CountParams, 'axis' | 'pos' | 'line'> & { roi: [number, number, number, number] };
 
 export interface TrafficStream {
   id: string;

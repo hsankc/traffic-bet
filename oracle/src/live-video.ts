@@ -43,7 +43,7 @@ const arg = (name: string) => {
 };
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
-const paramsFor = ({ axis, pos }: StreamZone) => ({ ...DEFAULT_PARAMS, maxStep: 0.1, minHits: 2, axis, pos });
+const paramsFor = ({ axis, pos, line }: StreamZone) => ({ ...DEFAULT_PARAMS, maxStep: 0.1, minHits: 2, axis, pos, ...(line ? { line } : {}) });
 const outcomeOf = (count: number, lo: number, hi: number) => (count < lo ? 'Under' : count <= hi ? 'Range' : 'Over');
 
 /** Range = recent median +- width, so Under / Range / Over are roughly balanced. */
@@ -101,6 +101,38 @@ function startFeed() {
   setInterval(() => { for (const client of clients) client.write(': keepalive\n\n'); }, 15_000).unref();
   server.listen(PORT, '127.0.0.1');
   log(`live count feed on http://127.0.0.1:${PORT}/events (read-only, local only)`);
+}
+
+/**
+ * Optional SSH reverse tunnel through localhost.run (outbound port 22 only) to the local SSE port ONLY.
+ * Used where Cloudflare's edge port 7844 is blocked. Same endpoint file as the Cloudflare tunnel.
+ */
+function startSshTunnel() {
+  const launch = () => {
+    const child = spawn('ssh', ['-o', 'StrictHostKeyChecking=accept-new', '-o', 'ServerAliveInterval=20', '-o', 'ExitOnForwardFailure=yes',
+      '-R', `80:127.0.0.1:${PORT}`, 'nokey@localhost.run'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let announced = false;
+    let buffer = '';
+    const onData = (chunk: string) => {
+      buffer = (buffer + chunk).slice(-8000);
+      if (!announced && /refused|denied|error|failed|limit/i.test(chunk)) log(`tunnel: ${chunk.replace(/\s+/g, ' ').slice(0, 160)}`);
+      const url = /https:\/\/[a-z0-9.-]+\.lhr\.life/.exec(buffer)?.[0];
+      if (!url || announced) return;
+      announced = true;
+      log(`tunnel up: ${url} (only /events and /state, read-only)`);
+      void publishFiles([{ path: 'live/endpoint.json', data: JSON.stringify({ sse: `${url}/events`, updatedAt: nowSecs() }) }],
+        { message: 'Update live count endpoint' }).catch(error => log(`endpoint publish failed: ${(error as Error).message.slice(0, 80)}`));
+    };
+    child.stdout.setEncoding('utf8').on('data', onData);
+    child.stderr.setEncoding('utf8').on('data', onData);
+    child.on('error', error => log(`tunnel: ${error.message}`));
+    child.on('close', code => {
+      log(`ssh tunnel stopped (${code}), restarting in 5 s`);
+      setTimeout(launch, 5000);
+    });
+  };
+  void publishFiles([], { message: 'Clear live count endpoint', remove: ['live/endpoint.json'] }).catch(() => undefined);
+  launch();
 }
 
 /**
@@ -311,7 +343,7 @@ async function runShow(streams: TrafficStream[]) {
   const publish = process.argv.includes('--publish');
   if (publish) await syncEvidence();
   startFeed();
-  if (publish && process.argv.includes('--tunnel')) startTunnel();
+  if (publish && process.argv.includes('--tunnel')) (arg('--tunnel') === 'ssh' ? startSshTunnel : startTunnel)();
   const detector = await createYoloxDetector(4);
 
   let lastId = -1n;

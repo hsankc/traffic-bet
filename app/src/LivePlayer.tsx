@@ -104,23 +104,25 @@ export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficS
       const height = videoHeight * scale;
       context.translate((canvas.width - width) / 2, (canvas.height - height) / 2);
       const [left, top, right, bottom] = zone.roi;
-      const bounds = [left * width, top * height, (right - left) * width, (bottom - top) * height] as const;
-      context.fillStyle = 'rgba(245, 197, 24, .22)';
-      context.fillRect(...bounds);
-      context.lineWidth = dpr;
-      context.strokeStyle = 'rgba(245, 197, 24, .7)';
-      context.strokeRect(...bounds);
+      const [x1, y1, x2, y2] = zone.line ?? (zone.axis === 'y'
+        ? [left, zone.pos, right, zone.pos]
+        : [zone.pos, top, zone.pos, bottom]);
+      context.lineCap = 'round';
+      context.shadowColor = 'rgba(245, 197, 24, .85)';
+      context.shadowBlur = 10 * dpr;
       context.beginPath();
-      if (zone.axis === 'y') {
-        context.moveTo(left * width, zone.pos * height);
-        context.lineTo(right * width, zone.pos * height);
-      } else {
-        context.moveTo(zone.pos * width, top * height);
-        context.lineTo(zone.pos * width, bottom * height);
-      }
-      context.lineWidth = 2 * dpr;
+      context.moveTo(x1 * width, y1 * height);
+      context.lineTo(x2 * width, y2 * height);
+      context.lineWidth = 4 * dpr;
       context.strokeStyle = '#f5c518';
       context.stroke();
+      context.shadowBlur = 0;
+      for (const [x, y] of [[x1, y1], [x2, y2]]) {
+        context.beginPath();
+        context.arc(x * width, y * height, 4 * dpr, 0, Math.PI * 2);
+        context.fillStyle = '#f5c518';
+        context.fill();
+      }
     };
     const observer = new ResizeObserver(draw);
     observer.observe(video);

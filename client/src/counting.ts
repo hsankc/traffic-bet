@@ -30,6 +30,12 @@ export interface CountParams {
   mergeSecs: number;
   /** ...and this close along the line (fraction of the diagonal) is the same vehicle. */
   mergeDist: number;
+  /**
+   * Optional counting segment [x1, y1, x2, y2] as fractions of the frame. When
+   * set it replaces axis/pos: a vehicle counts when its centre moves across
+   * this segment (an angled line laid across the lanes).
+   */
+  line?: [number, number, number, number];
 }
 
 export interface Crossing {
@@ -85,7 +91,33 @@ export function trackAndCount(
   const diagonal = Math.hypot(width, height);
   const maxDist = params.maxStep * diagonal;
   const mergeDist = params.mergeDist * diagonal;
-  const lineAt = params.axis === 'y' ? params.pos * height : params.pos * width;
+  const segment = params.line
+    ? { ax: params.line[0] * width, ay: params.line[1] * height, bx: params.line[2] * width, by: params.line[3] * height }
+    : undefined;
+  /** Did the move (px,py) → (qx,qy) cross the counting line? */
+  const crosses = (px: number, py: number, qx: number, qy: number) => {
+    if (!segment) {
+      const lineAt = params.axis === 'y' ? params.pos * height : params.pos * width;
+      const before = params.axis === 'y' ? py : px;
+      const after = params.axis === 'y' ? qy : qx;
+      return (before < lineAt && after >= lineAt) || (before >= lineAt && after < lineAt);
+    }
+    const { ax, ay, bx, by } = segment;
+    const side = (x: number, y: number) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    const s1 = side(px, py);
+    const s2 = side(qx, qy);
+    if ((s1 < 0 && s2 < 0) || (s1 >= 0 && s2 >= 0)) return false;
+    // The move crosses the infinite line; check the crossing lies on the segment.
+    const m1 = (qx - px) * (ay - py) - (qy - py) * (ax - px);
+    const m2 = (qx - px) * (by - py) - (qy - py) * (bx - px);
+    return (m1 < 0) !== (m2 < 0) || m1 === 0 || m2 === 0;
+  };
+  /** Position along the counting line, used to merge split blobs. */
+  const alongOf = (x: number, y: number) => {
+    if (!segment) return params.axis === 'y' ? x : y;
+    const len = Math.hypot(segment.bx - segment.ax, segment.by - segment.ay) || 1;
+    return ((x - segment.ax) * (segment.bx - segment.ax) + (y - segment.ay) * (segment.by - segment.ay)) / len;
+  };
   let tracks: Track[] = [];
   let nextId = 1;
   const crossings: Crossing[] = [];
@@ -112,16 +144,14 @@ export function trackAndCount(
       const track = tracks[ti];
       boxTrack[bi] = track.id;
       const [cx, cy] = centers[bi];
-      const before = params.axis === 'y' ? track.cy : track.cx;
-      const after = params.axis === 'y' ? cy : cx;
       track.hits += 1;
-      const crossed = (before < lineAt && after >= lineAt) || (before >= lineAt && after < lineAt);
+      const crossed = crosses(track.cx, track.cy, cx, cy);
       if (crossed && !track.counted && track.hits >= params.minHits) {
         track.counted = true;
         // A vehicle split into two blobs crosses twice at nearly the same place and time.
-        const along = params.axis === 'y' ? cx : cy;
+        const along = alongOf(cx, cy);
         const duplicate = crossings.some(
-          (c) => frame.t - c.t <= params.mergeSecs && Math.abs((params.axis === 'y' ? c.x : c.y) - along) <= mergeDist,
+          (c) => frame.t - c.t <= params.mergeSecs && Math.abs(alongOf(c.x, c.y) - along) <= mergeDist,
         );
         if (!duplicate) crossings.push({ t: frame.t, trackId: track.id, x: cx, y: cy });
       }

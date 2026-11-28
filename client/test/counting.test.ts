@@ -104,3 +104,13 @@ test('sha256Hex returns the known SHA-256 digest of abc', async () => {
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
   );
 });
+
+test('an angled counting segment counts a vehicle crossing it once and ignores moves beside it', () => {
+  const params = { ...DEFAULT_PARAMS, axis: 'y' as const, pos: 0.5, minHits: 1, line: [0.2, 0.2, 0.8, 0.8] as [number, number, number, number] };
+  // Crosses the diagonal segment near its middle (moving right to left above → below).
+  const across = [0.7, 0.6, 0.5, 0.4].map((x, i) => ({ t: i * 0.2, boxes: [[x * 1000 - 10, 500 - 10, 20, 20, 1] as [number, number, number, number, number]] }));
+  assert.equal(trackAndCount(across, [1000, 1000], params).count, 1);
+  // Same move but far outside the segment's extent does not count.
+  const beside = [0.1, 0.05, 0.0].map((y, i) => ({ t: i * 0.2, boxes: [[950 - i * 40, y * 1000 + 900, 20, 20, 1] as [number, number, number, number, number]] }));
+  assert.equal(trackAndCount(beside, [1000, 1000], params).count, 0);
+});
