@@ -511,3 +511,4 @@ fieldset:disabled .side-toggle span, fieldset:disabled .amount { opacity: .65; c
 .winnings p { margin: 0; }
 .winnings strong { color: var(--accent-text); font-size: 1.05rem; }
 .notice .error-detail { display: block; margin-top: 4px; color: var(--muted); font-size: .75rem; word-break: break-word; }
+.win-paid strong { color: #1f9d55; }

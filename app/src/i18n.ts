@@ -70,8 +70,9 @@ const en = {
   'side.Range': 'Range',
   'side.Over': 'Over',
   'win.title': 'You won {sol} SOL',
-  'win.claim': 'Claim winnings',
-  'win.pending': 'You won {sol} SOL. Payout opens in {s} s.',
+  'win.claim': 'Claim now',
+  'win.pending': 'You won {sol} SOL. It goes to your wallet automatically in {s} s.',
+  'win.paid': '{sol} SOL sent to your wallet',
 
   'live.title': 'Live rounds',
   'video.title': 'Live cameras',
@@ -381,8 +382,9 @@ const tr: Record<MessageKey, string> = {
   'side.Range': 'ARALIK',
   'side.Over': 'ÜST',
   'win.title': '{sol} SOL kazandın',
-  'win.claim': 'Kazancını al',
-  'win.pending': '{sol} SOL kazandın. Ödeme {s} sn sonra açılıyor.',
+  'win.claim': 'Şimdi al',
+  'win.pending': '{sol} SOL kazandın. {s} sn içinde cüzdanına otomatik gönderilecek.',
+  'win.paid': '{sol} SOL cüzdanına gönderildi',
 
   'live.title': 'Canlı turlar',
   'video.title': 'Canlı kameralar',

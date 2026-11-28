@@ -15,3 +15,7 @@ oracle/models/*.onnx
 /app/public/evidence/live/
 /oracle/bin/
 /demo/out/
+
+# Camera footage for the counting evaluation (third-party, not committed)
+eval/clips/
+eval/review/

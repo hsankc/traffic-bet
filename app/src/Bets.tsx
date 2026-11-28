@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { getClaimInstructionAsync, type Bet, type Round } from '../../client/src/index';
 import { useBets, useRounds } from './chain';
 import { preview } from './config';
-import { useState as useLocalState } from 'react';
+import { useEffect, useRef, useState as useLocalState } from 'react';
 import { expectedPayout, formatSol, nowSeconds, phaseOf, roundPath, sideName, useClock } from './round';
 import { InlineError, LocalizedError, TransactionStatus, useTransaction } from './Wallet';
 import { walletClient } from './wallet-client';
@@ -93,7 +93,24 @@ export function Winnings() {
   });
   const ready = won.filter(({ phase }) => phase.label === 'Void' || phase.label === 'Payouts open');
   const waiting = won.filter(({ phase }) => phase.label === 'Settled' && phase.endsAt);
-  if (preview || !owner || (!ready.length && !waiting.length && !tx.error)) return null;
+  // The oracle pays winners straight to their wallets after the challenge window (payout instruction),
+  // which closes the bet account: a winning bet that disappears without our own claim was paid.
+  const seen = useRef(new Map<string, bigint>());
+  const [paid, setPaid] = useLocalState<{ sol: bigint; at: number }>();
+  useEffect(() => {
+    if (!data) return;
+    const present = new Set(data.map(({ bet }) => String(bet.round)));
+    let total = 0n;
+    for (const [round, amount] of seen.current) {
+      if (present.has(round)) continue;
+      seen.current.delete(round);
+      if (!claimed.includes(round)) total += amount;
+    }
+    for (const item of won) seen.current.set(String(item.bet.round), item.payout);
+    if (total > 0n) setPaid({ sol: total, at: Date.now() / 1000 });
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showPaid = paid && now - paid.at < 15;
+  if (preview || !owner || (!ready.length && !waiting.length && !tx.error && !showPaid)) return null;
   const sum = (list: typeof won) => formatSol(list.reduce((total, { payout }) => total + payout, 0n));
 
   async function claimAll() {
@@ -112,6 +129,7 @@ export function Winnings() {
 
   return (
     <div className="panel winnings" role="status">
+      {showPaid && <p className="win-paid"><strong>{t('win.paid', { sol: formatSol(paid.sol) })}</strong></p>}
       {ready.length ? <p><strong>{t('win.title', { sol: sum(ready) })}</strong></p>
         : waiting.length ? <p>{t('win.pending', { sol: sum(waiting), s: String(Math.max(0, Math.ceil(Math.min(...waiting.map(({ phase }) => phase.endsAt!)) - now))) })}</p> : null}
       {ready.length > 0 && <button type="button" disabled={tx.pending} onClick={() => void claimAll()}>
