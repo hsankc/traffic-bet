@@ -1,5 +1,7 @@
 # Crossline
 
+**English** · [Türkçe](README.tr.md)
+
 Crossline is a Solana **devnet** game where players stake test SOL on how many vehicles will cross a line on a real, live public traffic camera in the next round. Every ~55 seconds a new round opens on a randomly chosen camera: pick **Under**, **Range** or **Over**, watch the live count, and the program pays the winners from the pool. Nobody holds your stake except the program.
 
 > **DEMO.** Devnet and test SOL only. Not a gambling service, no real money.
@@ -10,6 +12,20 @@ Crossline is a Solana **devnet** game where players stake test SOL on how many v
 - Live video: Louisiana DOTD public traffic cameras (511LA). Fallbacks: London TfL JamCam clips and four bundled replay clips.
 - Team: `TODO(owner)`
 - Demo video: `TODO(owner)`
+
+## Screenshots
+
+| Live game (desktop) | Live game (phone) |
+| --- | --- |
+| ![Live game with the counting line, Under / Range / Over cards and live bets](docs/images/live.png) | <img src="docs/images/live-mobile.png" alt="Live game on a phone" width="260"> |
+
+| Cameras | Rounds and results |
+| --- | --- |
+| ![Cameras with live thumbnails, city and local time](docs/images/cameras.png) | ![Rounds list with range, count, outcome and pool](docs/images/rounds.png) |
+
+![How it works page](docs/images/how.png)
+
+*Screenshots of the deployed site (devnet, test SOL). Camera video: Louisiana DOTD, 511LA.*
 
 ## How a round works
 

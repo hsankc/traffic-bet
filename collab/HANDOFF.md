@@ -132,3 +132,8 @@ Open problems: Demo video link remains TODO; use the TfL live round when availab
 | augsburg | 23 / 8.7 | mexico-city | 23 / 4.1 | sofia | 17 / 12.5 | london | 9 / 6.5 |
 | tel-aviv | 24 (cap) / 17.8 | kumasi | 19 / 5.4 | hastings | 6 / 0.6 | kassel | 24 (cap) / 7.4 |
 | bangalore | 22 / 13.2 | qom | 14 / 7.3 | guadalajara | 9 / 0.7 | — | — |
+
+## TR1 — Turkish README
+- Files: README.tr.md, collab/HANDOFF.md.
+- Review: open README.tr.md in a Markdown preview. No commands to run.
+- Open problems: none.
