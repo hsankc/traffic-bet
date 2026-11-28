@@ -76,6 +76,20 @@ async function fetchAsset(url: string) {
 }
 
 const staticOptions = { revalidateOnFocus: false, shouldRetryOnError: false };
+
+/** DEMO: pre-recorded, openly licensed clips the oracle plays as camera rounds (replay:show). */
+export interface WorldClip extends Clip {
+  lat: number;
+  lon: number;
+  tz: string;
+  duration: number;
+  expected: number;
+  attribution: string;
+}
+
+export function useWorldClips() {
+  return useSWR(asset('clips/world.json'), async url => (await fetchAsset(url)).json() as Promise<WorldClip[]>, staticOptions);
+}
 const streamByName = new Map(trafficStreams.map(stream => [stream.name, stream]));
 
 export function useClipCatalog(enabled = true) {

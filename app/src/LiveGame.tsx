@@ -14,6 +14,8 @@ import { useCamera, useExistingBet, useRounds } from './chain';
 import { preview, programAddress } from './config';
 import { GameScreen, type GameBet, type GameRound, type Outcome } from './GameScreen';
 import { LivePlayer } from './LivePlayer';
+import { useEvidence, useWorldClips } from './media';
+import { Replay } from './Replay';
 import { isNearby } from './geo';
 import { WorldTransition } from './WorldTransition';
 import { walletClient } from './wallet-client';
@@ -37,6 +39,8 @@ const PLACES: Record<string, { lat: number; lon: number; tz: string }> = {
   Houma: { lat: 29.6, lon: -90.72, tz: 'America/Chicago' },
   Kenner: { lat: 29.99, lon: -90.24, tz: 'America/Chicago' },
 };
+/** Where a round's camera is: a live stream or a DEMO world clip. */
+type Spot = { id: string; city: string; country: string; lat: number; lon: number; tz: string };
 const placeOf = (s?: TrafficStream) => (s ? PLACES[s.city] ?? { lat: 31, lon: -92, tz: 'America/Chicago' } : undefined);
 const localTime = (tz: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date());
 const toSol = (lamports: bigint) => Number(lamports) / 1e9;
@@ -134,7 +138,12 @@ export function LiveGame() {
   const round = current?.data;
   const camera = useCamera((round?.camera ?? programAddress) as Address);
   const stream = trafficStreams.find((s) => s.name === camera.data?.name);
-  const hidden = isNearby(stream?.country);
+  const world = useWorldClips();
+  const clip = world.data?.find((c) => c.name === camera.data?.name);
+  const evidence = useEvidence(clip, Boolean(clip));
+  const spot: Spot | undefined = clip ? { id: clip.id, city: clip.city, country: clip.country, lat: clip.lat, lon: clip.lon, tz: clip.tz }
+    : stream ? { id: stream.id, city: stream.city, country: stream.country, ...placeOf(stream)! } : undefined;
+  const hidden = isNearby(spot?.country);
   const bets = useRoundBets(current?.address);
   const liveCount = useLiveCount(round?.id.toString());
   const wallet = useConnectedWallet(walletClient);
@@ -143,13 +152,13 @@ export function LiveGame() {
   const tx = useTransaction();
 
   // World-map transition whenever the camera changes.
-  const lastStream = useRef<TrafficStream | undefined>(undefined);
-  const [transition, setTransition] = useState<{ from?: TrafficStream; to: TrafficStream }>();
+  const lastSpot = useRef<Spot | undefined>(undefined);
+  const [transition, setTransition] = useState<{ from?: Spot; to: Spot }>();
   useEffect(() => {
-    if (!stream || stream.id === lastStream.current?.id) return;
-    setTransition({ from: lastStream.current, to: stream });
-    lastStream.current = stream;
-  }, [stream]);
+    if (!spot || spot.id === lastSpot.current?.id) return;
+    setTransition({ from: lastSpot.current, to: spot });
+    lastSpot.current = spot;
+  }, [spot?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!round || !data?.config) {
     return <section className="panel empty"><h1>{t('live.title')}</h1><p>{t('live.empty')}</p></section>;
@@ -158,7 +167,11 @@ export function LiveGame() {
   const settled = round.status === RoundStatus.Settled && round.winningSide.__option === 'Some';
   const history = v3.slice(1).reverse()
     .filter((r) => r.data.status === RoundStatus.Settled).map((r) => r.data.count);
-  const place = placeOf(stream);
+  const place = spot;
+  // DEMO clips: the count follows the published evidence, in step with the clip.
+  const crossings = evidence.data?.result.crossings;
+  const clipCount = clip && crossings && phase.phase === 'counting'
+    ? crossings.filter((c) => c.t <= now - Number(round.betsCloseAt)).length : undefined;
   const canBet = phase.phase === 'betting' && !!owner && owner !== round.host && existing.data === false && !hidden && !tx.pending && !tx.signature;
   const betLabel = !owner ? t('slip.connect') : owner === round.host ? t('slip.host') : existing.data || tx.signature ? t('slip.placed')
     : tx.pending ? t('slip.confirm') : hidden ? t('live.hiddenNotice') : undefined;
@@ -181,7 +194,7 @@ export function LiveGame() {
     ...phase,
     pools: { under: toSol(round.poolUnder), range: toSol(round.poolRange), over: toSol(round.poolOver) },
     bettors: round.bettors,
-    liveCount,
+    liveCount: clipCount ?? liveCount,
     result: settled && round.winningSide.__option === 'Some' ? { count: round.count, outcome: OUTCOME_OF[round.winningSide.value] } : undefined,
   };
 
@@ -190,11 +203,12 @@ export function LiveGame() {
     <Winnings />
     <GameScreen
       camera={{
-        name: stream?.title ?? camera.data?.name ?? '',
-        city: hidden ? t('live.hiddenTitle') : stream?.city ?? '—',
-        country: stream ? `${stream.country}${place ? ` · ${localTime(place.tz)}` : ''}` : '',
-        attribution: stream?.attribution,
+        name: clip?.title ?? stream?.title ?? camera.data?.name ?? '',
+        city: hidden ? t('live.hiddenTitle') : spot?.city ?? '—',
+        country: spot ? `${spot.country} · ${localTime(spot.tz)}` : '',
+        attribution: clip ? `DEMO · ${t('live.recordedClip')} · ${clip.attribution}` : stream?.attribution,
       }}
+      badge={clip ? 'Demo' : undefined}
       round={gameRound}
       feeBps={data.config.feeBps}
       bets={bets.data ?? []}
@@ -204,11 +218,12 @@ export function LiveGame() {
       betLabel={betLabel}
       onBet={(o, s) => void onBet(o, s)}
     >
-      {stream && !hidden ? <LivePlayer camera={stream} bare /> : <div className="poster">{hidden ? t('live.feedHidden') : t('live.feedUnavailable')}</div>}
+      {clip && !hidden ? <Replay clip={clip} overlay={evidence.data} startsAt={Number(round.betsCloseAt)} endsAt={Number(round.windowEndAt)} />
+        : stream && !hidden ? <LivePlayer camera={stream} bare /> : <div className="poster">{hidden ? t('live.feedHidden') : t('live.feedUnavailable')}</div>}
       {transition && place && (
         <WorldTransition
-          from={placeOf(transition.from)}
-          to={{ ...placeOf(transition.to)!, city: transition.to.city, country: transition.to.country }}
+          from={transition.from}
+          to={transition.to}
           onDone={() => setTransition(undefined)}
         />
       )}

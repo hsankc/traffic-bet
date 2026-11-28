@@ -37,7 +37,11 @@ const segment = line?.join(',');
     let lastFrame = -1;
     const paint = () => {
       if (startsAt !== undefined && Number.isFinite(video.duration)) {
-        const at = Math.min(video.duration, Math.max(0, nowSeconds() - startsAt));
+        const elapsed = nowSeconds() - startsAt;
+        const at = Math.min(video.duration, Math.max(0, elapsed));
+        // Hold the first frame until the start, then play in step with the clock.
+        if (elapsed < 0 && !video.paused) video.pause();
+        if (elapsed >= 0 && video.paused && at < video.duration) void video.play().catch(() => undefined);
         if (Math.abs(video.currentTime - at) > 0.25 && !video.seeking) video.currentTime = at;
         if (endsAt !== undefined && nowSeconds() >= endsAt && at >= video.duration) video.pause();
       }
