@@ -54,6 +54,12 @@ pub fn handle_place_bet(ctx: Context<PlaceBet>, side: Side, amount: u64) -> Resu
                 .checked_add(amount)
                 .ok_or_else(|| error!(TrafficBetError::MathOverflow))?
         }
+        Side::Range => {
+            round.pool_range = round
+                .pool_range
+                .checked_add(amount)
+                .ok_or_else(|| error!(TrafficBetError::MathOverflow))?
+        }
         Side::Over => {
             round.pool_over = round
                 .pool_over

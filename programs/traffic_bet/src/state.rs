@@ -45,9 +45,11 @@ pub struct Camera {
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
 pub enum Side {
-    /// Wins when count <= line.
+    /// Wins when count < range_lo.
     Under,
-    /// Wins when count > line.
+    /// Wins when range_lo <= count <= range_hi.
+    Range,
+    /// Wins when count > range_hi.
     Over,
 }
 
@@ -68,7 +70,8 @@ pub struct Round {
     pub host: Pubkey,
     /// sha256 of the clip, committed before betting opens.
     pub clip_hash: [u8; 32],
-    pub line: u32,
+    pub range_lo: u32,
+    pub range_hi: u32,
     pub created_at: i64,
     pub bets_close_at: i64,
     pub window_end_at: i64,
@@ -79,6 +82,7 @@ pub struct Round {
     pub evidence_hash: [u8; 32],
     pub winning_side: Option<Side>,
     pub pool_under: u64,
+    pub pool_range: u64,
     pub pool_over: u64,
     pub fee: u64,
     pub fee_collected: bool,
@@ -91,21 +95,25 @@ impl Round {
     pub fn pool_of(&self, side: Side) -> u64 {
         match side {
             Side::Under => self.pool_under,
+            Side::Range => self.pool_range,
             Side::Over => self.pool_over,
         }
     }
 
     pub fn total_pool(&self) -> Result<u64> {
         self.pool_under
-            .checked_add(self.pool_over)
+            .checked_add(self.pool_range)
+            .and_then(|sum| sum.checked_add(self.pool_over))
             .ok_or_else(|| error!(TrafficBetError::MathOverflow))
     }
 
     pub fn side_for_count(&self, count: u32) -> Side {
-        if count > self.line {
-            Side::Over
-        } else {
+        if count < self.range_lo {
             Side::Under
+        } else if count <= self.range_hi {
+            Side::Range
+        } else {
+            Side::Over
         }
     }
 
@@ -196,7 +204,8 @@ pub struct RoundCreated {
     pub id: u64,
     pub camera: Pubkey,
     pub clip_hash: [u8; 32],
-    pub line: u32,
+    pub range_lo: u32,
+    pub range_hi: u32,
     pub bets_close_at: i64,
     pub window_end_at: i64,
 }

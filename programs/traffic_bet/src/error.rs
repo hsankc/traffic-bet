@@ -40,6 +40,8 @@ pub enum TrafficBetError {
     HostCannotBet,
     #[msg("Host share must be at most 100%")]
     HostShareTooHigh,
+    #[msg("Range must satisfy range_lo <= range_hi")]
+    InvalidRange,
     #[msg("Arithmetic overflow")]
     MathOverflow,
 }

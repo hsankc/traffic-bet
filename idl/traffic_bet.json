@@ -7,7 +7,7 @@
     "description": "Over/under rounds on verified vehicle counts"
   },
   "docs": [
-    "Crossline: over/under rounds on vehicle counts from traffic cameras",
+    "Crossline: Under / Range / Over rounds on vehicle counts from traffic cameras",
     "hosted around the world. Hosts earn a share of each round's fee.",
     "DEMO: runs on devnet with test SOL only."
   ],
@@ -256,7 +256,11 @@
           }
         },
         {
-          "name": "line",
+          "name": "range_lo",
+          "type": "u32"
+        },
+        {
+          "name": "range_hi",
           "type": "u32"
         },
         {
@@ -1046,6 +1050,11 @@
     },
     {
       "code": 6019,
+      "name": "InvalidRange",
+      "msg": "Range must satisfy range_lo <= range_hi"
+    },
+    {
+      "code": 6020,
       "name": "MathOverflow",
       "msg": "Arithmetic overflow"
     }
@@ -1360,7 +1369,11 @@
             }
           },
           {
-            "name": "line",
+            "name": "range_lo",
+            "type": "u32"
+          },
+          {
+            "name": "range_hi",
             "type": "u32"
           },
           {
@@ -1418,6 +1431,10 @@
             "type": "u64"
           },
           {
+            "name": "pool_range",
+            "type": "u64"
+          },
+          {
             "name": "pool_over",
             "type": "u64"
           },
@@ -1467,7 +1484,11 @@
             }
           },
           {
-            "name": "line",
+            "name": "range_lo",
+            "type": "u32"
+          },
+          {
+            "name": "range_hi",
             "type": "u32"
           },
           {
@@ -1554,6 +1575,9 @@
         "variants": [
           {
             "name": "Under"
+          },
+          {
+            "name": "Range"
           },
           {
             "name": "Over"

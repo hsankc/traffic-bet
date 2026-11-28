@@ -28,11 +28,13 @@ pub struct CreateRound<'info> {
 pub fn handle_create_round(
     ctx: Context<CreateRound>,
     clip_hash: [u8; 32],
-    line: u32,
+    range_lo: u32,
+    range_hi: u32,
     bets_close_at: i64,
     window_end_at: i64,
     settle_deadline: i64,
 ) -> Result<()> {
+    require!(range_lo <= range_hi, TrafficBetError::InvalidRange);
     let now = Clock::get()?.unix_timestamp;
     require!(
         now < bets_close_at && bets_close_at < window_end_at && window_end_at < settle_deadline,
@@ -50,7 +52,8 @@ pub fn handle_create_round(
     round.camera = camera.key();
     round.host = camera.host;
     round.clip_hash = clip_hash;
-    round.line = line;
+    round.range_lo = range_lo;
+    round.range_hi = range_hi;
     round.created_at = now;
     round.bets_close_at = bets_close_at;
     round.window_end_at = window_end_at;
@@ -60,6 +63,7 @@ pub fn handle_create_round(
     round.evidence_hash = [0; 32];
     round.winning_side = None;
     round.pool_under = 0;
+    round.pool_range = 0;
     round.pool_over = 0;
     round.fee = 0;
     round.fee_collected = false;
@@ -75,7 +79,8 @@ pub fn handle_create_round(
         id: round.id,
         camera: round.camera,
         clip_hash,
-        line,
+        range_lo,
+        range_hi,
         bets_close_at,
         window_end_at,
     });

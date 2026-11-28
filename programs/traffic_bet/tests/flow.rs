@@ -152,6 +152,31 @@ impl Env {
         self.create_round_on(signer, camera, line, close, end, deadline)
     }
 
+    fn create_range_round(&mut self, lo: u32, hi: u32) -> Result<u64, String> {
+        let id = self.next_round;
+        let oracle = self.oracle.insecure_clone();
+        let data = ix::CreateRound {
+            clip_hash: [7; 32],
+            range_lo: lo,
+            range_hi: hi,
+            bets_close_at: CLOSE,
+            window_end_at: END,
+            settle_deadline: DEADLINE,
+        }
+        .data();
+        let metas = acc::CreateRound {
+            oracle: oracle.pubkey(),
+            config: config_pda(),
+            camera: self.camera,
+            round: round_pda(id),
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None);
+        self.send(&oracle, data, metas)?;
+        self.next_round += 1;
+        Ok(id)
+    }
+
     fn create_round_on(
         &mut self,
         signer: &Keypair,
@@ -164,7 +189,8 @@ impl Env {
         let id = self.next_round;
         let data = ix::CreateRound {
             clip_hash: [7; 32],
-            line,
+            range_lo: line + 1,
+            range_hi: line + 1,
             bets_close_at: close,
             window_end_at: end,
             settle_deadline: deadline,
@@ -477,4 +503,49 @@ fn camera_registration_is_validated() {
     let account = env.svm.get_account(&camera_pda(&host.pubkey(), "istanbul-bridge")).unwrap();
     let camera = Camera::try_deserialize(&mut account.data.as_slice()).unwrap();
     assert_eq!((camera.host, camera.country, camera.status), (host.pubkey(), *b"TR", CameraStatus::Pending));
+}
+
+#[test]
+fn range_outcome_shares_three_pools() {
+    let mut env = Env::new();
+    let id = env.create_range_round(10, 12).unwrap();
+    let (u, r, o, r2) = (env.user(5), env.user(5), env.user(5), env.user(5));
+    env.bet(&u, id, Side::Under, SOL).unwrap();
+    env.bet(&r, id, Side::Range, SOL).unwrap();
+    env.bet(&o, id, Side::Over, 2 * SOL).unwrap();
+    env.bet(&r2, id, Side::Range, SOL).unwrap();
+    let round = env.round(id);
+    assert_eq!((round.pool_under, round.pool_range, round.pool_over, round.range_lo, round.range_hi), (SOL, 2 * SOL, 2 * SOL, 10, 12));
+
+    env.set_time(END);
+    env.settle(id, 11).unwrap();
+    let round = env.round(id);
+    assert_eq!(round.winning_side, Some(Side::Range));
+    let fee = 5 * SOL * FEE_BPS as u64 / 10_000;
+    assert_eq!(round.fee, fee);
+
+    env.set_time(END + CHALLENGE);
+    let share = (5 * SOL - fee) / 2;
+    assert_eq!(env.claim(&r, id).unwrap(), share);
+    assert_eq!(env.claim(&r2, id).unwrap(), share);
+    assert_eq!(env.claim(&u, id).unwrap(), 0);
+    assert_eq!(env.claim(&o, id).unwrap(), 0);
+}
+
+#[test]
+fn range_boundaries_are_inclusive() {
+    let mut env = Env::new();
+    for (count, expected) in [(9, Side::Under), (10, Side::Range), (12, Side::Range), (13, Side::Over)] {
+        env.set_time(T0);
+        let id = env.create_range_round(10, 12).unwrap();
+        env.set_time(END);
+        env.settle(id, count).unwrap();
+        assert_eq!(env.round(id).winning_side, Some(expected), "count {count}");
+    }
+}
+
+#[test]
+fn inverted_range_is_rejected() {
+    let mut env = Env::new();
+    assert!(env.create_range_round(12, 10).unwrap_err().contains("InvalidRange"));
 }

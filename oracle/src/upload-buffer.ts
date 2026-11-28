@@ -7,7 +7,7 @@
 //   solana program deploy --buffer keys/deploy-buffer.json --program-id target/deploy/traffic_bet-keypair.json --url devnet --use-rpc
 //
 // Usage: npx tsx oracle/src/upload-buffer.ts [--per-sec 4]
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   AccountRole,
   address,
@@ -21,6 +21,7 @@ import {
   setTransactionMessageLifetimeUsingBlockhash,
   signTransactionMessageWithSigners,
 } from '@solana/kit';
+import { getCreateAccountInstruction } from '@solana-program/system';
 import { keypairPath, numArg, ROOT, sleep } from './chain.ts';
 
 const LOADER = address('BPFLoaderUpgradeab1e11111111111111111111111');
@@ -30,7 +31,15 @@ const PER_SEC = numArg('per-sec', 4);
 const rpc = createSolanaRpc(process.env.RPC_URL ?? 'https://api.devnet.solana.com');
 
 const payer = await createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(readFileSync(keypairPath(), 'utf8'))));
-const bufferKey = await createKeyPairSignerFromBytes(
+const bufferFile = new URL('keys/deploy-buffer.json', ROOT);
+async function freshKeypairFile() {
+  const kp = (await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify'])) as CryptoKeyPair;
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey));
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+  writeFileSync(bufferFile, JSON.stringify([...pkcs8.slice(-32), ...raw]));
+}
+if (!existsSync(bufferFile)) await freshKeypairFile();
+let bufferKey = await createKeyPairSignerFromBytes(
   new Uint8Array(JSON.parse(readFileSync(new URL('keys/deploy-buffer.json', ROOT), 'utf8'))),
 );
 const program = new Uint8Array(readFileSync(new URL('target/deploy/traffic_bet.so', ROOT)));
@@ -110,6 +119,36 @@ async function send(indexes: number[]) {
 }
 
 console.log(`program ${program.length} bytes, ${chunks} chunks, buffer ${bufferKey.address}`);
+/** Creates and initialises the buffer account if it does not exist yet. */
+async function ensureBuffer() {
+  const info = await retry(() => rpc.getAccountInfo(bufferKey.address, { encoding: 'base64' }).send(), 'buffer check');
+  if (info.value) return;
+  const space = BigInt(HEADER + program.length);
+  const rent = await retry(() => rpc.getMinimumBalanceForRentExemption(space).send(), 'rent');
+  const initialize = {
+    programAddress: LOADER,
+    accounts: [
+      { address: bufferKey.address, role: AccountRole.WRITABLE },
+      { address: payer.address, role: AccountRole.READONLY },
+    ],
+    data: new Uint8Array([0, 0, 0, 0]), // InitializeBuffer
+  };
+  const blockhash = (await retry(() => rpc.getLatestBlockhash().send(), 'blockhash')).value;
+  const message = pipe(
+    createTransactionMessage({ version: 0 }),
+    (m) => setTransactionMessageFeePayerSigner(payer, m),
+    (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
+    (m) => appendTransactionMessageInstruction(
+      getCreateAccountInstruction({ payer, newAccount: bufferKey, lamports: rent, space, programAddress: LOADER }), m),
+    (m) => appendTransactionMessageInstruction(initialize, m),
+  );
+  const signed = await signTransactionMessageWithSigners(message as unknown as Parameters<typeof signTransactionMessageWithSigners>[0]);
+  await retry(() => rpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: 'base64' }).send(), 'create buffer');
+  console.log('buffer created', bufferKey.address);
+  await sleep(15_000);
+}
+
+await ensureBuffer();
 for (let pass = 1; pass <= 6; pass++) {
   const missing = await missingChunks();
   console.log(`pass ${pass}: ${missing.length} chunks missing`);

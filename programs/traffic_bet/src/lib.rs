@@ -11,7 +11,7 @@ pub use state::*;
 
 declare_id!("DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D");
 
-/// Crossline: over/under rounds on vehicle counts from traffic cameras
+/// Crossline: Under / Range / Over rounds on vehicle counts from traffic cameras
 /// hosted around the world. Hosts earn a share of each round's fee.
 /// DEMO: runs on devnet with test SOL only.
 #[program]
@@ -43,7 +43,8 @@ pub mod traffic_bet {
     pub fn create_round(
         ctx: Context<CreateRound>,
         clip_hash: [u8; 32],
-        line: u32,
+        range_lo: u32,
+        range_hi: u32,
         bets_close_at: i64,
         window_end_at: i64,
         settle_deadline: i64,
@@ -51,7 +52,8 @@ pub mod traffic_bet {
         instructions::round::handle_create_round(
             ctx,
             clip_hash,
-            line,
+            range_lo,
+            range_hi,
             bets_close_at,
             window_end_at,
             settle_deadline,
