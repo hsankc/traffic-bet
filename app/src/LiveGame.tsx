@@ -52,13 +52,15 @@ function useRoundBets(round: Address | undefined) {
     return accounts.map(({ account }) => decoder.decode(base64.encode(account.data[0])))
       .sort((a, b) => Number(b.placedAt - a.placedAt))
       .map((bet): GameBet => ({ owner: bet.owner, outcome: OUTCOME_OF[bet.side], amount: toSol(bet.amount) }));
-  }, { refreshInterval: 3000 });
+  }, { refreshInterval: 5000, dedupingInterval: 3000 });
 }
 
 /** Display-only live count of the open round from the oracle's SSE feed. */
 // The oracle publishes its tunnel URL to the evidence branch; the URL changes
 // when the tunnel reconnects, so on error we re-read it and reconnect.
 const ENDPOINT = 'https://raw.githubusercontent.com/hsankc/traffic-bet/evidence/live/endpoint.json';
+// The contents API is not CDN-cached (raw is cached ~5 min); 60 requests/h per viewer IP, so retries are spaced.
+const API_ENDPOINT = 'https://api.github.com/repos/hsankc/traffic-bet/contents/live/endpoint.json?ref=evidence';
 const SSE_HOST = /^https:\/\/[a-z0-9-]+\.(trycloudflare\.com|lhr\.life|app\.lhr\.life)\//;
 function useLiveCount(roundId: string | undefined) {
   const [count, setCount] = useState<number>();
@@ -70,9 +72,13 @@ function useLiveCount(roundId: string | undefined) {
     let retry: number | undefined;
     const connect = async () => {
       try {
-        const res = await fetch(`${ENDPOINT}?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok || stopped) throw new Error('no endpoint');
-        const { sse } = (await res.json()) as { sse?: string };
+        const read = async (url: string, headers?: HeadersInit) => {
+          const res = await fetch(url, { cache: 'no-store', headers });
+          if (!res.ok) throw new Error(String(res.status));
+          return (await res.json()) as { sse?: string };
+        };
+        const { sse } = await read(API_ENDPOINT, { Accept: 'application/vnd.github.raw+json' })
+          .catch(() => read(`${ENDPOINT}?t=${Date.now()}`));
         if (!sse || !SSE_HOST.test(sse) || stopped) throw new Error('bad endpoint');
         source = new EventSource(sse);
         source.onmessage = ({ data }) => {
@@ -85,10 +91,10 @@ function useLiveCount(roundId: string | undefined) {
         };
         source.onerror = () => {
           source?.close();
-          if (!stopped) retry = window.setTimeout(connect, 15_000);
+          if (!stopped) retry = window.setTimeout(connect, 60_000);
         };
       } catch {
-        if (!stopped) retry = window.setTimeout(connect, 30_000);
+        if (!stopped) retry = window.setTimeout(connect, 60_000);
       }
     };
     void connect();

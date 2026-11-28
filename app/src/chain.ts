@@ -10,7 +10,8 @@ import { previewBets, previewCameras, previewConfig, previewHost, previewRounds 
 import { walletClient } from './wallet-client';
 
 const { rpc } = walletClient;
-const poll = { refreshInterval: 2000, dedupingInterval: 1000 };
+// The public devnet RPC rate-limits (429); poll gently.
+const poll = { refreshInterval: 4000, dedupingInterval: 2500 };
 const confirmed = { commitment: 'confirmed' } as const;
 
 async function loadCameras(host?: Address) {
