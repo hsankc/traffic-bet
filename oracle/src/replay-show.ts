@@ -6,7 +6,7 @@ import type { Address } from '@solana/kit';
 import {
   bytesToHex, CameraStatus, fetchAllMaybeCamera, fetchConfig, fetchMaybeRound, findCameraPda,
   findConfigPda, findRoundPda, getCollectFeeInstructionAsync, getCreateRoundInstructionAsync,
-  getSettleRoundInstruction, hexToBytes, recount, RoundStatus, sha256Hex, type Evidence,
+  getSettleRoundInstruction, getVoidRoundInstructionAsync, hexToBytes, recount, RoundStatus, sha256Hex, type Evidence,
 } from '@traffic-bet/client';
 import { connect, nowSecs, numArg, PUBLIC_DIR, retry, ROOT, signerAt, sleep } from './chain.ts';
 import { loadLegacyClips, loadWorldClips, type ReplayClip } from './replay-catalog.ts';
@@ -219,8 +219,13 @@ async function runShow(candidates: Candidate[]) {
       if (roundCount > 0n) {
         const previous = await findRoundPda(roundCount - 1n);
         const state = await retry(() => fetchMaybeRound(client.rpc, previous, confirmed));
-        if (!state.exists || state.data.status === RoundStatus.Open) {
-          throw new Error(`Previous round ${roundCount - 1n} must be closed before replay can open another`);
+        if (state.exists && state.data.status === RoundStatus.Open) {
+          // A round left open by another oracle (or a crash): void it as admin so everyone is refunded.
+          console.log(`round ${roundCount - 1n} is still open from an earlier run: voiding it (refunds)`);
+          const voidIx = await getVoidRoundInstructionAsync({ admin: client.payer, round: previous });
+          await retry(() => client.sendTransaction([voidIx]));
+        } else if (!state.exists) {
+          throw new Error(`Previous round ${roundCount - 1n} not found`);
         }
         const lastHash = bytesToHex(state.data.clipHash);
         lastClip = pool.find(({ clip }) => clip.sha256 === lastHash)?.clip.id;
