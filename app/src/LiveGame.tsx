@@ -166,7 +166,7 @@ export function LiveGame() {
     if (!prev || prev.data.status === RoundStatus.Open) return;
     const endedAt = prev.data.status === RoundStatus.Settled ? Number(prev.data.settledAt) : Number(prev.data.windowEndAt);
     const at = Date.now() / 1000;
-    if (at - endedAt < 25) setToast({ id: prev.data.id.toString(), until: at + 12 });
+    if (at - endedAt < 25) setToast({ id: prev.data.id.toString(), until: Math.max(at, endedAt) + 4.5 });
   }, [prevKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const toastRound = toast && now < toast.until && prev?.data.id.toString() === toast.id ? prev : undefined;
   const shownRound = round && round.status !== RoundStatus.Open ? current : toastRound;
@@ -244,7 +244,8 @@ export function LiveGame() {
     >
       {clip && !hidden ? <Replay clip={clip} overlay={evidence.data} startsAt={Number(round.betsCloseAt)} endsAt={Number(round.windowEndAt)} preview />
         : stream && !hidden ? <LivePlayer camera={stream} bare /> : <div className="poster">{hidden ? t('live.feedHidden') : t('live.feedUnavailable')}</div>}
-      {transition && place && (
+      {/* The map flies to the new camera once the last result has had its few seconds. */}
+      {transition && place && !toastRound && (
         <WorldTransition
           key={transition.to.id}
           from={transition.from}
