@@ -85,5 +85,150 @@
     "lon": -93.715,
     "lat": 32.5137,
     "tz": "America/Chicago"
+  },
+  {
+    "id": "id-yogya-kyaimojo",
+    "name": "id-yogya-kyaimojo",
+    "title": "Simpang Kiai Mojo",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Lampu_Merah_KyaiMojo.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0,
+        0.43,
+        1,
+        0.67
+      ],
+      "line": [
+        0.12,
+        0.55,
+        0.95,
+        0.55
+      ]
+    },
+    "lat": -7.7827,
+    "lon": 110.3579,
+    "tz": "Asia/Jakarta"
+  },
+  {
+    "id": "id-yogya-gambiran",
+    "name": "id-yogya-gambiran",
+    "title": "Simpang Gambiran, Jl. Veteran",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Lampu_Merah_Gambiran1.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0.06,
+        0.43,
+        1,
+        0.67
+      ],
+      "line": [
+        0.18,
+        0.55,
+        0.9,
+        0.55
+      ]
+    },
+    "lat": -7.8144,
+    "lon": 110.3917,
+    "tz": "Asia/Jakarta"
+  },
+  {
+    "id": "id-yogya-glagahsari",
+    "name": "id-yogya-glagahsari",
+    "title": "Simpang Glagahsari",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Glagahsari.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "x",
+      "pos": 0.5,
+      "roi": [
+        0.38,
+        0.3,
+        0.62,
+        0.94
+      ],
+      "line": [
+        0.5,
+        0.42,
+        0.5,
+        0.82
+      ]
+    },
+    "lat": -7.802,
+    "lon": 110.3891,
+    "tz": "Asia/Jakarta"
+  },
+  {
+    "id": "id-yogya-pingit",
+    "name": "id-yogya-pingit",
+    "title": "Simpang Pingit, Jl. Tentara Pelajar",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Lampu_Merah_Pingit1.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.56,
+      "roi": [
+        0,
+        0.44,
+        0.74,
+        0.68
+      ],
+      "line": [
+        0.04,
+        0.56,
+        0.62,
+        0.56
+      ]
+    },
+    "lat": -7.7827,
+    "lon": 110.3607,
+    "tz": "Asia/Jakarta"
+  },
+  {
+    "id": "id-yogya-wirosaban",
+    "name": "id-yogya-wirosaban",
+    "title": "Simpang Wirosaban",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Wirosaban_View_Selatan.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.6,
+      "roi": [
+        0.13,
+        0.48,
+        1,
+        0.72
+      ],
+      "line": [
+        0.25,
+        0.6,
+        0.95,
+        0.6
+      ]
+    },
+    "lat": -7.8247,
+    "lon": 110.3784,
+    "tz": "Asia/Jakarta"
   }
 ]
