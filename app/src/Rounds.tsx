@@ -3,6 +3,7 @@ import { bytesToHex, RoundStatus, type Round } from '../../client/src/index';
 import { useRound, useRounds } from './chain';
 import { explorerLink, preview } from './config';
 import { useCameraDirectory, useRoundFeed, useClipHash, useEvidence, useEvidenceHash, useSourceCommitment } from './media';
+import { trafficStreams } from '../../client/src/live-video';
 import './pages.css';
 import { Replay } from './Replay';
 import { formatSol, phaseOf, roundPath, sideName, useClock } from './round';
@@ -23,6 +24,7 @@ export function Rounds() {
       {data?.rounds.length ? <ul className="rows">
         {data.rounds.map(({ data: round }) => {
           const row = byCamera.get(round.camera);
+          const stream = trafficStreams.find(entry => entry.name === row?.data.name);
           const label = phaseOf(round, now, data.config?.challengeSecs).label;
           const settled = round.status === RoundStatus.Settled && round.winningSide.__option === 'Some';
           const outcome = settled && round.winningSide.__option === 'Some' ? sideName(round.winningSide.value) : undefined;
@@ -32,8 +34,8 @@ export function Rounds() {
               <Link className="panel round-row2" to={roundPath(round.id)}>
                 <span className="rr-id">#{round.id.toString()}</span>
                 <span className="rr-main">
-                  <strong>{row?.live?.title ?? row?.clip?.title ?? t('live.camera')}</strong>
-                  <small className="muted">{row?.live ? `${row.live.city} · ${row.live.country}` : ''}</small>
+                  <strong>{stream?.title ?? row?.clip?.title ?? row?.data.name ?? t('live.camera')}</strong>
+                  <small className="muted">{stream ? `${stream.city} · ${stream.country}` : ''}</small>
                 </span>
                 <span className="rr-range muted">{round.rangeLo}–{round.rangeHi}</span>
                 <span className="rr-result">
