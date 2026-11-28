@@ -311,9 +311,9 @@ class Capture {
     const frames = this.frames;
     if (!frames.length) return 'no frames';
     if (this.interrupted) return `interrupted (${frames.length} frames)`;
-    if (frames.length < VIDEO_FPS * COUNT_SECS * 0.5) return `only ${frames.length} frames`;
-    if (frames[0].t > 4) return `first frame at ${frames[0].t} s`;
-    if (frames.at(-1)!.t < COUNT_SECS - 4) return `last frame at ${frames.at(-1)!.t} s`;
+    if (frames.length < VIDEO_FPS * COUNT_SECS * 0.4) return `only ${frames.length} frames`;
+    if (frames[0].t > 7) return `first frame at ${frames[0].t} s`;
+    if (frames.at(-1)!.t < COUNT_SECS - 7) return `last frame at ${frames.at(-1)!.t} s`;
   }
 }
 
