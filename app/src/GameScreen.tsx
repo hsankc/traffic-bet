@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { beep, buzz, setSound, useSound } from './sound';
 import { fill, gameText } from './gameText';
 import { usePrefs } from './prefs';
 import './game.css';
@@ -115,6 +116,27 @@ export function GameScreen(p: GameScreenProps) {
   const avg = p.history.length ? p.history.reduce((a, b) => a + b, 0) / p.history.length : undefined;
   const status = round.phase === 'betting' ? g.betting : round.phase === 'counting' ? g.counting : round.phase === 'result' ? g.result : g.waiting;
   const ringLabel = round.phase === 'betting' ? g.closes : round.phase === 'counting' ? g.ends : g.next;
+  const sound = useSound();
+
+  // Countdown beeps for the last five seconds of betting, a higher one as betting closes.
+  const lastSecond = useRef<number | undefined>(undefined);
+  const secondsLeft = round.phase === 'betting' && round.endsAt ? Math.ceil(round.endsAt - now) : undefined;
+  useEffect(() => {
+    if (secondsLeft === lastSecond.current) return;
+    lastSecond.current = secondsLeft;
+    if (!sound || secondsLeft === undefined) return;
+    if (secondsLeft >= 1 && secondsLeft <= 5) beep(660, 0.08);
+    if (secondsLeft === 0) { beep(990, 0.25, 0.1); buzz(80); }
+  }, [secondsLeft, sound]);
+
+  // A tick (and a short buzz on phones) each time the live count goes up.
+  const lastCount = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const count = round.phase === 'counting' ? round.liveCount : undefined;
+    const previous = lastCount.current;
+    lastCount.current = count;
+    if (sound && count !== undefined && previous !== undefined && count > previous) { beep(1320, 0.05, 0.07); buzz(15); }
+  }, [round.liveCount, round.phase, sound]);
 
   return (
     <section className="gs" aria-label={g.question}>
@@ -143,6 +165,8 @@ export function GameScreen(p: GameScreenProps) {
           </div>
         )}
         {p.camera.attribution && <span className="gs-attrib">{p.camera.attribution}</span>}
+        <button type="button" className="gs-sound" aria-pressed={sound} onClick={() => setSound(!sound)}
+          title={sound ? g.soundOn : g.soundOff} aria-label={sound ? g.soundOn : g.soundOff}>{sound ? '🔊' : '🔇'}</button>
       </div>
 
       <div className="gs-body">

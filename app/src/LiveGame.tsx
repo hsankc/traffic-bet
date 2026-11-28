@@ -120,6 +120,19 @@ function RoundToast({ round, mine }: { round: Round; mine?: Bet | null }) {
   const voided = round.status === RoundStatus.Void;
   const outcome = round.winningSide.__option === 'Some' ? OUTCOME_OF[round.winningSide.value] : undefined;
   const payout = mine ? expectedPayout(round, mine.side, mine.amount) ?? 0n : 0n;
+  const [copied, setCopied] = useState(false);
+  async function share() {
+    const id = round.id.toString();
+    const text = mine && payout > 0n && outcome
+      ? fill(g.shareWon, { id, outcome: g[outcome], sol: formatSol(payout) })
+      : fill(g.shareBet, { id, count: String(round.count), outcome: outcome ? g[outcome] : '' });
+    const url = `${location.origin}${location.pathname}#/rounds/${id}`;
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Crossline', text, url }); return; }
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      setCopied(true);
+    } catch { /* share sheet dismissed */ }
+  }
   return (
     <div className={`gs-result gs-toast${outcome ? ` gs-${outcome}` : ''}`} role="status">
       <span>{fill(g.roundOf, { id: round.id.toString() })}</span>
@@ -128,6 +141,10 @@ function RoundToast({ round, mine }: { round: Round; mine?: Bet | null }) {
       {mine && (voided ? <b className="gs-mine">{fill(g.refunded, { sol: formatSol(mine.amount) })}</b>
         : payout > 0n ? <b className="gs-mine win">{fill(g.youWon, { sol: formatSol(payout) })}</b>
           : <b className="gs-mine lose">{fill(g.youLost, { sol: formatSol(mine.amount) })}</b>)}
+      <span className="gs-toast-actions">
+        <a className="gs-toast-link" href={`#/rounds/${round.id}`}>{g.proof}</a>
+        {!voided && outcome && <button type="button" className="gs-toast-link" onClick={() => void share()}>{copied ? g.copied : g.share}</button>}
+      </span>
     </div>
   );
 }
@@ -168,7 +185,7 @@ export function LiveGame() {
     const at = Date.now() / 1000;
     if (at - endedAt < 25) setToast({ id: prev.data.id.toString(), until: Math.max(at, endedAt) + 4.5 });
   }, [prevKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const toastRound = toast && now < toast.until && prev?.data.id.toString() === toast.id ? prev : undefined;
+  const toastRound = toast && now < toast.until + 6 && prev?.data.id.toString() === toast.id ? prev : undefined;
   const shownRound = round && round.status !== RoundStatus.Open ? current : toastRound;
   const myBet = useMyBet(shownRound?.address, owner);
   // A bet (or its error) belongs to one round: clear it when the next round opens.
