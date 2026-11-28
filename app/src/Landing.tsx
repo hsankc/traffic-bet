@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { bytesToHex } from '../../client/src/index';
 import { clipTitle } from './Cameras';
-import { useRounds } from './chain';
+import type { Address } from '@solana/kit';
+import { trafficStreams } from '../../client/src/live-video';
+import { useCamera, useRounds } from './chain';
+import { programAddress } from './config';
+import { LivePlayer } from './LivePlayer';
 import { isNearby, locationLabel } from './geo';
 import { IntroMark, LogoMark } from './Logo';
 import { clipUrl, useCameraDirectory, useClipCatalog } from './media';
@@ -59,31 +63,38 @@ function LiveCard() {
   const now = useClock(500);
   const { data } = useRounds();
   const catalog = useClipCatalog();
-  const current = data?.rounds[0]?.data;
-  const clip = current ? catalog.data?.find((c) => c.sha256?.toLowerCase() === bytesToHex(current.clipHash)) : undefined;
+  // The newest round with the three-way pools (older layouts decode without them).
+  const current = data?.rounds.find((r) => typeof r.data.poolRange === 'bigint')?.data;
+  const camera = useCamera((current?.camera ?? programAddress) as Address);
+  const stream = trafficStreams.find((s) => s.name === camera.data?.name);
+  const live = stream && !isNearby(stream.country) ? stream : undefined;
+  const clip = current && !live ? catalog.data?.find((c) => c.sha256?.toLowerCase() === bytesToHex(current.clipHash)) : undefined;
   const fallback = catalog.data?.find((c) => !isNearby(c.country));
   const shown = clip && !isNearby(clip.country) ? clip : fallback;
   const phase = current && data?.config ? phaseOf(current, now, data.config.challengeSecs) : undefined;
   return (
     <Link to="/live" className="live-card" aria-label={t('landing.ctaLive')}>
       <div className="live-card-media">
-        {shown && <video src={`${clipUrl(shown)}#t=0.1`} preload="metadata" muted playsInline aria-hidden="true" tabIndex={-1} />}
-        <svg className="live-card-line" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">
-          <line x1="0" y1="34" x2="100" y2="34" />
-        </svg>
+        {live ? <LivePlayer camera={live} bare /> : <>
+          {shown && <video src={`${clipUrl(shown)}#t=0.1`} preload="metadata" muted playsInline aria-hidden="true" tabIndex={-1} />}
+          <svg className="live-card-line" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="0" y1="34" x2="100" y2="34" />
+          </svg>
+        </>}
         <span className="chip live live-card-chip"><i />{phase ? t(`phase.${phase.label}` as MessageKey) : t('live.live')}</span>
         {current && <span className="chip line-chip">{current.rangeLo}–{current.rangeHi}</span>}
       </div>
       <div className="live-card-body">
         <div>
           <span className="muted small">{t('landing.now')}</span>
-          <strong>{shown ? (shown.city === 'Undisclosed' ? clipTitle(shown, t) : locationLabel(shown.city, shown.country)) : t('landing.noRound')}</strong>
+          <strong>{live ? locationLabel(live.city, live.country) : shown ? (shown.city === 'Undisclosed' ? clipTitle(shown, t) : locationLabel(shown.city, shown.country)) : t('landing.noRound')}</strong>
         </div>
         {current && phase?.endsAt !== undefined && <span className="live-card-clock">{clock(phase.endsAt - now)}</span>}
       </div>
       {current && (
         <div className="live-card-pools">
           <span className="under">{t('side.Under')} {formatSol(current.poolUnder)} SOL</span>
+          <span className="range">{t('side.Range')} {formatSol(current.poolRange)} SOL</span>
           <span className="over">{t('side.Over')} {formatSol(current.poolOver)} SOL</span>
         </div>
       )}
@@ -95,8 +106,9 @@ export function Landing() {
   const t = useT();
   const { rows } = useCameraDirectory();
   const catalog = useClipCatalog();
-  const cameras = rows.length || catalog.data?.length || 0;
-  const countries = new Set((catalog.data ?? []).map((c) => c.country).filter((c) => c && c !== 'XX')).size;
+  // Live cameras in rotation, and how many countries they span.
+  const cameras = trafficStreams.length || rows.length || catalog.data?.length || 0;
+  const countries = new Set(trafficStreams.map((s) => s.country)).size || new Set((catalog.data ?? []).map((c) => c.country).filter((c) => c && c !== 'XX')).size;
   const steps = [1, 2, 3, 4] as const;
   const why = [1, 2, 3, 4] as const;
   return (
@@ -112,7 +124,7 @@ export function Landing() {
           </div>
           <dl className="hero-stats">
             <div><dt>{t('landing.stat.cameras')}</dt><dd>{cameras}</dd></div>
-            <div><dt>{t('landing.stat.countries')}</dt><dd>{countries}+</dd></div>
+            <div><dt>{t('landing.stat.countries')}</dt><dd>{countries}</dd></div>
             <div><dt>{t('landing.stat.round')}</dt><dd>{t('landing.stat.roundValue')}</dd></div>
             <div><dt>{t('landing.stat.fee')}</dt><dd>2%</dd></div>
           </dl>

@@ -25,7 +25,7 @@ const en = {
 
   'landing.eyebrow': 'Live on Solana devnet',
   'landing.title': 'Bet on the world’s traffic.',
-  'landing.lead': 'Short rounds on real traffic cameras around the world. Will more vehicles cross the line than the posted number? Pick Over or Under, watch the count live, and get paid by the program, with no bookmaker in between.',
+  'landing.lead': 'Short rounds on real traffic cameras around the world. How many vehicles will cross the gold line? Pick Under, Range or Over, watch the count live, and the program pays winners straight to their wallets, with no bookmaker in between.',
   'landing.ctaLive': 'Watch the live round',
   'landing.ctaHow': 'How it works',
   'landing.now': 'Now',
@@ -337,7 +337,7 @@ const tr: Record<MessageKey, string> = {
 
   'landing.eyebrow': 'Solana devnet’te canlı',
   'landing.title': 'Dünya trafiğine canlı bahis.',
-  'landing.lead': 'Dünyanın dört bir yanındaki gerçek trafik kameralarında kısa turlar. Çizgiden belirtilen sayıdan fazla araç geçecek mi? ÜST ya da ALT seç, sayımı canlı izle; ödemeyi araya bir bahisçi girmeden program yapsın.',
+  'landing.lead': 'Dünyanın dört bir yanındaki gerçek trafik kameralarında kısa turlar. Altın çizgiden kaç araç geçecek? ALT, ARALIK ya da ÜST seç, sayımı canlı izle; kazancı araya bir bahisçi girmeden program doğrudan cüzdanına göndersin.',
   'landing.ctaLive': 'Canlı turu izle',
   'landing.ctaHow': 'Nasıl çalışır',
   'landing.now': 'Şu an',

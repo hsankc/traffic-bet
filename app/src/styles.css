@@ -512,3 +512,5 @@ fieldset:disabled .side-toggle span, fieldset:disabled .amount { opacity: .65; c
 .winnings strong { color: var(--accent-text); font-size: 1.05rem; }
 .notice .error-detail { display: block; margin-top: 4px; color: var(--muted); font-size: .75rem; word-break: break-word; }
 .win-paid strong { color: #1f9d55; }
+.live-card-media > .live-video-stage { position: absolute; inset: 0; }
+.live-card-pools .range { color: var(--accent-text); }
