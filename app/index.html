@@ -6,6 +6,17 @@
     <meta name="theme-color" content="#0B0D10" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F5C518' stroke-width='2'%3E%3Cpath d='M2 12h20M8 20 16 4'/%3E%3C/svg%3E" />
     <title>Crossline</title>
+    <script>
+      // After a deploy, a cached index.html can point at script files that no longer exist (blank page).
+      // Reload once from the server when a script or stylesheet of this page fails to load.
+      addEventListener('error', function (event) {
+        var el = event.target;
+        if (!el || (el.tagName !== 'SCRIPT' && el.tagName !== 'LINK')) return;
+        try { if (sessionStorage.getItem('crossline-reloaded')) return; sessionStorage.setItem('crossline-reloaded', '1'); } catch (e) { return; }
+        location.reload();
+      }, true);
+      addEventListener('load', function () { try { sessionStorage.removeItem('crossline-reloaded'); } catch (e) {} });
+    </script>
   </head>
   <body>
     <div id="root"></div>
