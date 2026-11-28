@@ -80,7 +80,7 @@ function LiveThumb({ stream }: { stream: TrafficStream }) {
           timer = window.setTimeout(() => { hls?.destroy(); resolve(); }, 400);
         };
         if (Hls.isSupported()) {
-          const instance = new Hls({ maxBufferLength: 2, startLevel: 0 });
+          const instance = new Hls({ maxBufferLength: 12, maxMaxBufferLength: 12 }) // must fit one 10 s segment;
           hls = instance;
           instance.loadSource(stream.hlsUrl);
           instance.attachMedia(v);
