@@ -178,7 +178,7 @@ class Capture {
           const detected = await this.detector.detect(frame, this.stream.zone.roi);
           const t = round3(frame.t - window.start);
           const previous = this.frames.at(-1)?.t;
-          if (previous !== undefined && t - previous > 3) this.interrupted = true;
+          if (previous !== undefined && t - previous > 8) this.interrupted = true;
           this.frames.push({ t, boxes: detected.boxes.map(box => box.map(value => Math.round(value * 10) / 10) as Box) });
           const now = Date.now();
           const count = this.count()!.count;
@@ -200,11 +200,14 @@ class Capture {
     this.done = true;
   }
 
-  /** Enough frames, no long gap, and the window really started and ended. */
-  complete() {
+  /** Why the window is unusable, or undefined when it has enough frames, no long gap, and really started and ended. */
+  problem() {
     const frames = this.frames;
-    return !this.interrupted && frames.length >= VIDEO_FPS * COUNT_SECS * 0.7
-      && frames[0].t <= 3 && frames.at(-1)!.t >= COUNT_SECS - 3;
+    if (!frames.length) return 'no frames';
+    if (this.interrupted) return `interrupted (${frames.length} frames)`;
+    if (frames.length < VIDEO_FPS * COUNT_SECS * 0.7) return `only ${frames.length} frames`;
+    if (frames[0].t > 3) return `first frame at ${frames[0].t} s`;
+    if (frames.at(-1)!.t < COUNT_SECS - 3) return `last frame at ${frames.at(-1)!.t} s`;
   }
 }
 
@@ -427,9 +430,10 @@ async function runShow(streams: TrafficStream[]) {
       while (!capture.done && nowSecs() < end + 8) await sleep(250);
       capture.stop();
 
-      if (!capture.complete()) {
+      const problem = capture.problem();
+      if (problem) {
         cooldown.set(stream.id, nowSecs() + 120);
-        await voidRound(round.address, `incomplete capture of ${stream.id}: ${capture.frames.length} frames`);
+        await voidRound(round.address, `incomplete capture of ${stream.id}: ${problem}`);
         emit({ type: 'result', id: round.id.toString(), camera: stream.id, count: -1, outcome: 'Void', t: nowSecs() });
         continue;
       }
