@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { clipUrl, type Clip, type OverlayData } from './media';
+import { clipUrl, previewUrl, type Clip, type OverlayData } from './media';
 import { nowSeconds } from './round';
 import { useT } from './prefs';
 
@@ -18,12 +18,14 @@ function nearestFrame(frames: { t: number }[], time: number) {
 
 export function Replay({ clip, overlay, startsAt, endsAt, loop, preview, children }: {
   clip: Clip; overlay?: OverlayData; startsAt?: number; endsAt?: number; loop?: boolean;
-  /** Before startsAt, loop the clip without detections instead of holding the first frame. */
+  /** Before startsAt, loop the clip's pre-window footage (clip.preview) without detections; without it, hold the first frame. */
   preview?: boolean; children?: ReactNode;
 }) {
   const t = useT();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const previewRef = useRef<HTMLVideoElement>(null);
+  const previewSrc = preview ? previewUrl(clip) : undefined;
   const counterRef = useRef<HTMLElement>(null);
   const [error, setError] = useState(false);
   const [width, height] = overlay?.evidence.frameSize ?? [clip.width, clip.height];
@@ -43,11 +45,21 @@ const segment = line?.join(',');
       if (startsAt !== undefined && Number.isFinite(video.duration)) {
         const elapsed = nowSeconds() - startsAt;
         const at = Math.min(video.duration, Math.max(0, elapsed));
+        const pre = previewRef.current;
         if (previewing) {
-          // Betting is open: loop the clip as a preview, with no detections or count.
-          if (video.paused || video.ended) void video.play().catch(() => undefined);
-          if (video.currentTime >= video.duration - 0.08 && !video.seeking) video.currentTime = 0;
+          // Betting is open: the counted clip waits on its first frame, never shown early.
+          if (!video.paused) video.pause();
+          if (video.currentTime > 0.05 && !video.seeking) video.currentTime = 0;
+          // Footage from before the counted window loops on top, when the clip has it.
+          if (pre) {
+            if (pre.style.visibility !== 'visible') pre.style.visibility = 'visible';
+            if (pre.paused) void pre.play().catch(() => undefined);
+          }
         } else {
+          if (pre && pre.style.visibility !== 'hidden') {
+            pre.style.visibility = 'hidden';
+            pre.pause();
+          }
           // Hold the first frame until the start (or restart after the preview), then play in step with the clock.
           if (elapsed < 0 && !video.paused) video.pause();
           if (elapsed >= 0 && video.paused && at < video.duration) void video.play().catch(() => undefined);
@@ -101,6 +113,8 @@ const segment = line?.join(',');
         <video ref={videoRef} src={clipUrl(clip)} muted playsInline
           onError={() => setError(true)} controls={startsAt === undefined && !loop} autoPlay={startsAt !== undefined || loop} loop={loop}
           aria-label={clip.title} />
+        {previewSrc && <video ref={previewRef} src={previewSrc} muted playsInline loop autoPlay preload="auto"
+          style={{ visibility: 'hidden' }} aria-hidden="true" />}
         <canvas ref={canvasRef} width={width} height={height} aria-hidden="true" />
       </div>
       <div className="counter" aria-live="polite" aria-atomic="true"><span>{t('live.count')}</span><strong ref={counterRef}>{overlay ? '0' : '—'}</strong></div>

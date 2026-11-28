@@ -17,6 +17,8 @@ export interface Clip {
   width: number;
   height: number;
   count: Pick<Evidence['params'], 'axis' | 'pos'>;
+  /** DEMO world clips: footage from just before the counted window, looped while betting is open. */
+  preview?: string;
   /** Live-mode clips live on the public evidence branch instead of the app bundle. */
   url?: string;
   evidenceUrl?: string;
@@ -64,6 +66,7 @@ export const liveClip = (cam: LiveCamera, roundId: bigint): Clip => ({
 
 const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`;
 export const clipUrl = (clip: Clip) => clip.url ?? asset(`clips/${encodeURIComponent(clip.file)}`);
+export const previewUrl = (clip: Clip) => clip.preview ? asset(`clips/${encodeURIComponent(clip.preview)}`) : undefined;
 
 async function fetchAsset(url: string) {
   // The archive sits behind a CDN that caches misses; a fresh query string skips that cache.
