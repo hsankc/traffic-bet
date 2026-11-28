@@ -25,7 +25,8 @@ export function Replay({ clip, overlay, startsAt, endsAt, loop, children }: {
   const counterRef = useRef<HTMLElement>(null);
   const [error, setError] = useState(false);
   const [width, height] = overlay?.evidence.frameSize ?? [clip.width, clip.height];
-  const { axis, pos } = overlay?.evidence.params ?? clip.count;
+  const { axis, pos, line } = (overlay?.evidence.params ?? clip.count) as { axis: 'x' | 'y'; pos: number; line?: [number, number, number, number] };
+const segment = line?.join(',');
 
   useEffect(() => {
     const video = videoRef.current!;
@@ -50,8 +51,13 @@ export function Replay({ clip, overlay, startsAt, endsAt, loop, children }: {
         ctx.strokeStyle = '#F5C518';
         ctx.setLineDash([width / 70, width / 140]);
         ctx.beginPath();
-        ctx.moveTo(axis === 'x' ? width * pos : 0, axis === 'y' ? height * pos : 0);
-        ctx.lineTo(axis === 'x' ? width * pos : width, axis === 'y' ? height * pos : height);
+        if (line) {
+          ctx.moveTo(width * line[0], height * line[1]);
+          ctx.lineTo(width * line[2], height * line[3]);
+        } else {
+          ctx.moveTo(axis === 'x' ? width * pos : 0, axis === 'y' ? height * pos : 0);
+          ctx.lineTo(axis === 'x' ? width * pos : width, axis === 'y' ? height * pos : height);
+        }
         ctx.stroke();
         ctx.setLineDash([]);
         frames[index]?.boxes.forEach(([x, y, w, h]) => {
@@ -72,7 +78,7 @@ export function Replay({ clip, overlay, startsAt, endsAt, loop, children }: {
     };
     frame = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(frame);
-  }, [overlay, startsAt, endsAt, axis, pos, width, height]);
+  }, [overlay, startsAt, endsAt, axis, pos, segment, width, height]);
 
   return (
     <div className="replay">
