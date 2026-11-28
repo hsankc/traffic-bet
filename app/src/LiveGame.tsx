@@ -106,7 +106,9 @@ export function LiveGame() {
     return () => window.clearInterval(id);
   }, []);
   const { data, mutate } = useRounds();
-  const current = data?.rounds[0];
+  // Rounds created before the v3 upgrade decode without range fields: skip them.
+  const v3 = (data?.rounds ?? []).filter((r) => Number.isFinite(r.data.rangeLo) && Number.isFinite(r.data.rangeHi) && typeof r.data.poolRange === 'bigint');
+  const current = v3[0];
   const round = current?.data;
   const camera = useCamera((round?.camera ?? programAddress) as Address);
   const stream = trafficStreams.find((s) => s.name === camera.data?.name);
@@ -132,7 +134,7 @@ export function LiveGame() {
   }
   const phase = phaseOf(round, now);
   const settled = round.status === RoundStatus.Settled && round.winningSide.__option === 'Some';
-  const history = (data.rounds ?? []).slice(1).reverse()
+  const history = v3.slice(1).reverse()
     .filter((r) => r.data.status === RoundStatus.Settled).map((r) => r.data.count);
   const place = placeOf(stream);
   const canBet = phase.phase === 'betting' && !!owner && owner !== round.host && existing.data === false && !hidden && !tx.pending && !tx.signature;
@@ -178,7 +180,7 @@ export function LiveGame() {
       betLabel={betLabel}
       onBet={(o, s) => void onBet(o, s)}
     >
-      {stream && !hidden ? <LivePlayer camera={stream} /> : <div className="poster">{hidden ? t('live.feedHidden') : t('live.feedUnavailable')}</div>}
+      {stream && !hidden ? <LivePlayer camera={stream} bare /> : <div className="poster">{hidden ? t('live.feedHidden') : t('live.feedUnavailable')}</div>}
       {transition && place && (
         <WorldTransition
           from={placeOf(transition.from)}

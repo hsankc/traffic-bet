@@ -48,7 +48,7 @@ export function useLiveCounts(enabled: boolean) {
   return counts;
 }
 
-export function LivePlayer({ camera, counter }: { camera: TrafficStream; counter?: LiveCount }) {
+export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficStream; counter?: LiveCount; bare?: boolean }) {
   const t = useT();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -139,9 +139,9 @@ export function LivePlayer({ camera, counter }: { camera: TrafficStream; counter
           onPlaying={() => setState('playing')} onWaiting={() => setState(previous => previous === 'playing' ? 'loading' : previous)}
           onError={() => setState('error')} />
         <canvas ref={canvasRef} aria-hidden="true" />
-        <div className="stage-chips">
+        {!bare && <div className="stage-chips">
           <span className={state === 'playing' ? 'chip live' : 'chip'}><i />{state === 'playing' ? t('video.live') : t('video.feed')}</span>
-        </div>
+        </div>}
         {state !== 'playing' && (
           <div className="live-video-status" role="status">
             {state === 'loading' ? t('video.connecting') : state === 'error' ? t('video.unavailable') : null}
@@ -153,16 +153,16 @@ export function LivePlayer({ camera, counter }: { camera: TrafficStream; counter
             ) : null}
           </div>
         )}
-        <div className="counter live-video-counter">
+        {!bare && <div className="counter live-video-counter">
           <span>{t('video.currentCount')}</span>
           <strong>{counter?.count ?? '—'}</strong>
-        </div>
+        </div>}
       </div>
-      <div className="live-video-caption">
+      {!bare && <div className="live-video-caption">
         <span>{locationLabel(camera.city, camera.country)}</span>
         <a className="text-link" href={camera.sourceUrl} target="_blank" rel="noreferrer">{camera.attribution}</a>
         <span>{t(counter ? 'video.displayCount' : 'video.awaitingCount')}</span>
-      </div>
+      </div>}
     </>
   );
 }
