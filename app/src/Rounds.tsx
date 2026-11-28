@@ -2,7 +2,8 @@ import { Link, useParams } from 'react-router-dom';
 import { bytesToHex, RoundStatus, type Round } from '../../client/src/index';
 import { useRound, useRounds } from './chain';
 import { explorerLink, preview } from './config';
-import { useRoundFeed, useClipHash, useEvidence, useEvidenceHash, useSourceCommitment } from './media';
+import { useCameraDirectory, useRoundFeed, useClipHash, useEvidence, useEvidenceHash, useSourceCommitment } from './media';
+import './pages.css';
 import { Replay } from './Replay';
 import { formatSol, phaseOf, roundPath, sideName, useClock } from './round';
 import { InlineError, ShortAddress } from './Wallet';
@@ -12,22 +13,39 @@ import { usePrefs, useT } from './prefs';
 export function Rounds() {
   const t = useT();
   const { data, error, isLoading } = useRounds();
+  const { rows } = useCameraDirectory();
   const now = useClock();
+  const byCamera = new Map(rows.map(row => [row.publicKey, row]));
   return (
     <>
       <header className="page-heading"><h1>{t('rounds.title')}</h1></header>
       <InlineError error={error} fallback="wallet.rpcError" />
       {data?.rounds.length ? <ul className="rows">
-        {data.rounds.map(({ data: round }) => (
-          <li key={round.id.toString()}>
-            <Link className="panel round-row" to={roundPath(round.id)}>
-              <h2>{t('live.round', { n: round.id.toString() })}</h2>
-              <span>{t('live.line', { n: `${round.rangeHi}.5` })}</span>
-              <span className="phase">{t(`phase.${phaseOf(round, now, data.config?.challengeSecs).label}` as MessageKey)}</span>
-              <b className="text-link" aria-hidden="true">→</b>
-            </Link>
-          </li>
-        ))}
+        {data.rounds.map(({ data: round }) => {
+          const row = byCamera.get(round.camera);
+          const label = phaseOf(round, now, data.config?.challengeSecs).label;
+          const settled = round.status === RoundStatus.Settled && round.winningSide.__option === 'Some';
+          const outcome = settled && round.winningSide.__option === 'Some' ? sideName(round.winningSide.value) : undefined;
+          const total = round.poolUnder + round.poolRange + round.poolOver;
+          return (
+            <li key={round.id.toString()}>
+              <Link className="panel round-row2" to={roundPath(round.id)}>
+                <span className="rr-id">#{round.id.toString()}</span>
+                <span className="rr-main">
+                  <strong>{row?.live?.title ?? row?.clip?.title ?? t('live.camera')}</strong>
+                  <small className="muted">{row?.live ? `${row.live.city} · ${row.live.country}` : ''}</small>
+                </span>
+                <span className="rr-range muted">{round.rangeLo}–{round.rangeHi}</span>
+                <span className="rr-result">
+                  {settled ? <><b>{round.count}</b> <small className="muted">{t('live.vehicles', { n: '' }).trim()}</small></> : <span className="muted">—</span>}
+                  {outcome && <span className={`tag ${outcome.toLowerCase()}`}>{t(`side.${outcome}` as MessageKey)}</span>}
+                </span>
+                <span className="rr-pool muted">{formatSol(total)} SOL</span>
+                <span className="phase">{t(`phase.${label}` as MessageKey)}</span>
+              </Link>
+            </li>
+          );
+        })}
       </ul> : <p className="panel empty">{isLoading ? t('live.loading')
         : error ? t('live.unavailable') : t('live.empty')}</p>}
     </>

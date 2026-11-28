@@ -11,3 +11,20 @@
 .camera-card { transition: transform .2s ease, border-color .2s ease; }
 .camera-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
 @media (prefers-reduced-motion: reduce) { .camera-pulse i { animation: none; } .camera-card { transition: none; } .camera-card:hover { transform: none; } }
+
+/* Rounds list */
+.round-row2 { display: grid; grid-template-columns: 64px minmax(0, 1.6fr) 64px minmax(0, 1fr) 90px 130px; align-items: center; gap: 8px 14px; padding: 14px 18px; text-decoration: none; transition: border-color .2s ease; }
+.round-row2:hover { border-color: var(--border-strong); }
+.rr-id { font-weight: 760; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.rr-main { display: grid; min-width: 0; }
+.rr-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rr-result { display: flex; align-items: center; gap: 8px; }
+.rr-result b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.rr-pool { text-align: right; font-variant-numeric: tabular-nums; }
+.round-row2 .phase { justify-self: end; }
+@media (max-width: 720px) {
+  .round-row2 { grid-template-columns: 52px minmax(0, 1fr) auto; }
+  .rr-range, .rr-pool { display: none; }
+  .rr-result { grid-column: 2 / 3; }
+  .round-row2 .phase { grid-column: 3 / 4; grid-row: 1; }
+}

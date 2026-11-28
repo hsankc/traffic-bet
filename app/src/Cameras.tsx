@@ -61,7 +61,7 @@ function LiveThumb({ stream }: { stream: TrafficStream }) {
       thumbQueue = thumbQueue.then(() => new Promise<void>((resolve) => void import('hls.js').then(({ default: Hls }) => {
         const v = video.current;
         if (!v) { resolve(); return; }
-        const fallback = window.setTimeout(resolve, 8000);
+        const fallback = window.setTimeout(resolve, 25000);
         const done = () => { window.clearTimeout(fallback); setReady(true); v.pause(); timer = window.setTimeout(() => { hls?.destroy(); resolve(); }, 400); };
         if (Hls.isSupported()) {
           const instance = new Hls({ maxBufferLength: 2, startLevel: 0 });
