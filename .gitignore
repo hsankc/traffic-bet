@@ -14,3 +14,4 @@ oracle/models/*.onnx
 /.evidence-worktree/
 /app/public/evidence/live/
 /oracle/bin/
+/demo/out/

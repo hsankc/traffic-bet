@@ -42,6 +42,8 @@ export interface GameScreenProps {
   /** Overrides the button text (e.g. "Connect a wallet to bet"). */
   betLabel?: string;
   onBet: (outcome: Outcome, amountSol: number) => void;
+  /** Badge text in the stage corner (defaults to "Live"; use "Replay" for recorded clips). */
+  badge?: string;
   /** The live video (and any overlay such as the world transition). */
   children: ReactNode;
 }
@@ -120,7 +122,7 @@ export function GameScreen(p: GameScreenProps) {
         {p.children}
         <div className="gs-top">
           <div className="gs-cam">
-            <span className="gs-live"><i />{g.live}</span>
+            <span className="gs-live"><i />{p.badge ?? g.live}</span>
             <span className="gs-cam-name">{p.camera.city}{p.camera.country ? ` · ${p.camera.country}` : ''}</span>
             <span className="gs-cam-round">{g.round} {round.id}</span>
           </div>

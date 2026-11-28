@@ -10,6 +10,7 @@ import type { MessageKey } from './i18n';
 import { Intro, Landing } from './Landing';
 import { Live } from './Live';
 import { LiveGame } from './LiveGame';
+import { DemoReplay } from './DemoReplay';
 import { Wordmark } from './Logo';
 import { PrefControls, PrefsProvider, useT } from './prefs';
 import { Proof, Rounds } from './Rounds';
@@ -78,6 +79,7 @@ function Shell() {
           <Route path="/" element={<Landing />} />
           <Route path="/live" element={<LiveGame />} />
           <Route path="/replays" element={<Live />} />
+          <Route path="/demo-replay" element={<DemoReplay />} />
           <Route path="/cameras" element={<Cameras />} />
           <Route path="/host" element={<Host />} />
           <Route path="/bets" element={<Bets />} />

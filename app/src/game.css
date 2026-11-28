@@ -105,3 +105,6 @@
   .gs-stake-row button, .gs-chips button { padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .gs-live i { animation: none; } .gs-result { animation: none; } }
+
+/* Recorded replays inside the game screen: the screen shows its own counter. */
+.gs-stage .replay .counter { display: none; }

@@ -1,0 +1,236 @@
+import { writeFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+import puppeteer from 'puppeteer-core';
+import { encode, fps, framesFor, liveUrl, out, scenePath, scenes, seconds, voicePath } from './common.mjs';
+
+const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const viewport = { width: 1920, height: 1080, deviceScaleFactor: 1 };
+const recordings = ['intro', 'landing', 'live', 'proof', 'cameras', 'host', 'how'];
+const timeout = 90_000;
+
+async function scroll(page, selector, duration, hold = 1000, align = 24) {
+  await delay(hold);
+  await page.evaluate(({ selector, duration, align }) => new Promise((resolve) => {
+    const from = window.scrollY;
+    const target = selector ? document.querySelector(selector).getBoundingClientRect().top + from - align
+      : document.documentElement.scrollHeight - window.innerHeight;
+    const to = Math.max(0, Math.min(target, document.documentElement.scrollHeight - window.innerHeight));
+    const start = performance.now();
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / duration);
+      window.scrollTo({ top: from + (to - from) * (0.5 - 0.5 * Math.cos(progress * Math.PI)), behavior: 'instant' });
+      if (progress < 1) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
+  }), { selector, duration, align });
+}
+
+async function capture(page, id, frames, action) {
+  const folder = await mkdtemp(path.join(out, `frames-${id}-`));
+  const cdp = await page.createCDPSession();
+  const shots = new Map();
+  let failure;
+  let start = Date.now() / 1000;
+  const onFrame = ({ data, metadata, sessionId }) => {
+    void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+    if (failure) return;
+    const time = Math.max(0, (metadata.timestamp ?? Date.now() / 1000) - start);
+    const slot = Math.round(time * fps);
+    if (slot >= frames || shots.has(slot)) return;
+    const name = `${slot}-${Math.round(time * 1000)}.jpg`;
+    try {
+      writeFileSync(path.join(folder, name), Buffer.from(data, 'base64'));
+      shots.set(slot, name);
+    } catch (error) {
+      failure = error;
+    }
+  };
+  cdp.on('Page.screencastFrame', onFrame);
+
+  try {
+    try {
+      await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 85,
+        maxWidth: viewport.width, maxHeight: viewport.height, everyNthFrame: 1 });
+      start = Date.now() / 1000;
+      await Promise.all([delay(1000 * frames / fps), action()]);
+    } finally {
+      await cdp.send('Page.stopScreencast').catch(() => {});
+      cdp.off('Page.screencastFrame', onFrame);
+      await cdp.detach().catch(() => {});
+    }
+    if (failure) throw failure;
+    if (!shots.size) throw new Error(`${id}: Chrome produced no screencast frames`);
+
+    // Quantize CDP timestamps onto the output grid and hold the latest image across gaps.
+    const timed = [...shots.entries()].sort(([first], [second]) => first - second);
+    timed[0][0] = 0;
+    const list = timed.map(([slot, name], index) => {
+      const end = timed[index + 1]?.[0] ?? frames;
+      return `file '${name}'\noption framerate ${fps}\nduration ${((end - slot) / fps).toFixed(6)}`;
+    });
+    list.push(`file '${timed.at(-1)[1]}'\noption framerate ${fps}`);
+    await writeFile(path.join(folder, 'frames.ffconcat'), `ffconcat version 1.0\n${list.join('\n')}\n`);
+    await encode([
+      '-f', 'concat', '-safe', '0', '-i', 'frames.ffconcat', '-vf', `fps=${fps}`,
+      '-frames:v', String(frames), '-an', '-c:v', 'libx264', '-preset', 'veryfast',
+      '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', scenePath(id),
+    ], { cwd: folder });
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+async function freshRound(page) {
+  const round = await page.waitForFunction(() => {
+    const timer = document.querySelector('.gs-ring')?.getAttribute('aria-label') ?? '';
+    const match = /^Closes in (\d+)s$/.exec(timer);
+    const remaining = Number(match?.[1]);
+    const id = document.querySelector('.gs-cam-round')?.textContent?.match(/\d+$/)?.[0];
+    const video = document.querySelector('.gs-stage video');
+    return id && remaining >= 15 && remaining <= 20 && video?.readyState >= 2 && !video.paused
+      && !document.querySelector('.gs-stage .wm') ? id : false;
+  }, { timeout });
+  try {
+    return await round.jsonValue();
+  } finally {
+    await round.dispose();
+  }
+}
+
+async function showLive(page, roundId, duration, requireSlip) {
+  const deadline = performance.now() + duration * 1000;
+  // Collect only actual UI states from this round and the transition into its successor.
+  await page.evaluate((id) => {
+    const observed = { counting: false, result: false, transition: false };
+    const observer = new MutationObserver(() => {
+      const current = document.querySelector('.gs-cam-round')?.textContent?.match(/\d+$/)?.[0];
+      if (current === id) {
+        observed.counting ||= Boolean(document.querySelector('.gs-counter'));
+        observed.result ||= Boolean(document.querySelector('.gs-result'));
+      } else if (current) {
+        observed.transition ||= Boolean(document.querySelector('.gs-stage .wm'));
+      }
+    });
+    observer.observe(document.querySelector('.gs'), { childList: true, subtree: true, characterData: true });
+    window.crosslineDemoObservation = { observed, observer };
+  }, roundId);
+
+  const range = await page.$('.gs-card.gs-range:enabled');
+  if (range) {
+    try {
+      await delay(7000);
+      await range.click();
+      await page.locator('.gs-chips button:enabled').filter((button) => button.textContent === '+0.05')
+        .setTimeout(3000).click();
+      await page.waitForSelector('.gs-card.gs-range[aria-checked="true"]', { timeout: 3000 });
+      await scroll(page, '.gs', 750, 2700, 84);
+    } finally {
+      await range.dispose();
+    }
+  } else if (requireSlip) {
+    throw new Error('Range is disabled. Connect an eligible non-host devnet wallet before recording.');
+  } else {
+    console.warn('Range is disabled in guest Chrome. Use --browser-url for the bet slip shot.');
+  }
+
+  // Last ~24 s: a recorded daytime clip in the same game screen, so the counting is visible.
+  await delay(Math.max(0, deadline - 24000 - performance.now()));
+  await page.evaluate(() => { location.hash = '#/demo-replay'; });
+  await delay(Math.max(0, deadline - performance.now()));
+  const seen = await page.evaluate(() => {
+    const { observed, observer } = window.crosslineDemoObservation;
+    observer.disconnect();
+    delete window.crosslineDemoObservation;
+    return observed;
+  });
+  const missing = Object.entries(seen).filter(([, seen]) => !seen).map(([event]) => event);
+  if (missing.length) console.warn(`Round ${roundId}: not seen in the live shot: ${missing.join(', ')}`);
+}
+
+async function main() {
+  const { values } = parseArgs({ options: { base: { type: 'string' }, 'browser-url': { type: 'string' } } });
+  const base = new URL(values.base ?? liveUrl);
+  if (base.searchParams.get('mock') === '1') throw new Error('Use the live app for this DEMO recording');
+  const browserURL = values['browser-url'];
+  const narration = await scenes();
+  const durations = new Map(await Promise.all(narration.filter(({ id }) => recordings.includes(id))
+    .map(async ({ id, minSeconds }) => [id, framesFor(minSeconds, await seconds(voicePath(id)))])));
+  await mkdir(path.dirname(scenePath('intro')), { recursive: true });
+
+  const browser = browserURL ? await puppeteer.connect({ browserURL, defaultViewport: viewport }) :
+    await puppeteer.launch({ executablePath: chrome, headless: true, defaultViewport: viewport });
+  let page;
+  try {
+    page = await browser.newPage();
+    await page.setViewport(viewport);
+    await page.bringToFront();
+    await page.evaluateOnNewDocument((origin) => {
+      if (location.origin !== origin) return;
+      localStorage.setItem('crossline-lang', 'en');
+      localStorage.setItem('crossline-theme', 'dark');
+    }, base.origin);
+    const go = async (route, ready) => {
+      base.hash = route;
+      const response = await page.goto(base.href, { waitUntil: 'domcontentloaded' });
+      if (response && !response.ok()) throw new Error(`${route}: HTTP ${response.status()}`);
+      await page.waitForSelector(ready, { visible: true, timeout });
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    };
+    const shot = async (id, action = async () => {}) => {
+      const frames = durations.get(id);
+      console.log(`Recording ${id} (${(frames / fps).toFixed(2)} s)`);
+      await capture(page, id, frames, () => action(frames / fps));
+    };
+
+    await go('/', '.hero');
+    await page.waitForSelector('.intro', { hidden: true });
+    await page.evaluate(() => sessionStorage.clear());
+    await shot('intro', async () => { await page.reload({ waitUntil: 'domcontentloaded' }); });
+    await shot('landing', (duration) => scroll(page, null, duration * 1000 - 3500, 1500));
+
+    await go('/live', '.gs');
+    console.log('Waiting for an open devnet round with live video');
+    const roundId = await freshRound(page);
+    console.log(`Capturing round ${roundId}`);
+    await shot('live', (duration) => showLive(page, roundId, duration, Boolean(browserURL)));
+
+    await go('/rounds', '.round-row');
+    const row = await page.waitForFunction((id) => Array.from(document.querySelectorAll('.round-row')).some((link) =>
+      link.getAttribute('href')?.endsWith(`/rounds/${id}`)
+      && ['Settled', 'Payouts open'].includes(link.querySelector('.phase')?.textContent?.trim())),
+    { timeout }, roundId);
+    await row.dispose();
+    await page.locator(`.round-row[href$="/rounds/${roundId}"]`).click();
+    const checks = await page.waitForFunction(() => {
+      const labels = ['Source commitment', 'Evidence SHA-256', 'Vehicle count'];
+      const displayed = [...document.querySelectorAll('.proof-checks .check')];
+      return labels.every((label) => displayed.some((check) => check.querySelector('dt')?.textContent === label
+        && check.querySelectorAll('dd code').length >= 2));
+    }, { timeout }).catch(() => { throw new Error(`Round ${roundId}: proof comparisons are unavailable. Check the published evidence.`); });
+    await checks.dispose();
+    await shot('proof', (duration) => scroll(page, '.proof-fields', duration * 1000 - 7500, 5000, 400));
+
+    await go('/cameras', '.camera-card');
+    await shot('cameras', (duration) => scroll(page, null, duration * 1000 - 3500, 1500));
+    await go('/host', '.host-form');
+    await shot('host');
+    await go('/how', '.trust');
+    await shot('how');
+  } finally {
+    if (browserURL) {
+      await page?.close().catch(() => {});
+      await browser.disconnect();
+    } else {
+      await browser.close();
+    }
+  }
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

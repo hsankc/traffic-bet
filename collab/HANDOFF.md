@@ -109,3 +109,11 @@ Open problems: Demo video link remains TODO; use the TfL live round when availab
 - Updated `docs/DEMO.md`, `docs/SUBMISSION.md`, and `docs/ARCHITECTURE.md` for the v3 Louisiana live game.
 - How to run: follow the daylight recording checklist in `docs/DEMO.md` and the oracle, bots, and localhost.run checks in `docs/RUNBOOK.md`.
 - Open: record the demo and fill in both `TODO(owner)` fields in the submission. Round proof still shows legacy threshold and two-pool fields. Film the commitment, evidence hash, and recount comparisons.
+
+## V1 — Live demo video pipeline
+
+- Added `demo/voiceover.json`, `demo/{tts,record,build,common}.mjs`, and `demo/README.md`. Ignored `demo/out/`.
+- Run `node demo/tts.mjs` (or add `--engine windows`), `node demo/record.mjs`, then `node demo/build.mjs` during Louisiana daylight. Output is `demo/out/crossline-demo.mp4`.
+- For the Range and +0.05 shot, attach to dedicated Chrome with an eligible connected devnet wallet as described in `demo/README.md`. The recorder follows the recorded round into its proof.
+- `node --check` passed for all four scripts. Offline FFmpeg checks passed for frame holds, captions, concatenation, audio padding, normalization, and fades.
+- Open: run the live capture and synthesis on the lead's desktop. The sandbox could not initialize Windows Speech's default audio device, and Gemini and the live site were untested here.
