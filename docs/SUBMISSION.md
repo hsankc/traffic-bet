@@ -50,4 +50,4 @@ During the Dev3pack Solana hackathon on 27–29 November 2026, the team built th
 
 ## Team
 
-`TODO(owner)`
+Hasan Kaşıkcı (solo). Built with Claude Code and Codex as coding agents (see AGENTS.md).
