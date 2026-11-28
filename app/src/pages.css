@@ -48,3 +48,12 @@
   .board-row { grid-template-columns: 30px minmax(0, 1fr) 96px; padding: 10px 12px; }
   .board-row > span:nth-child(3), .board-row > span:nth-child(4), .board-row > span:nth-child(5) { display: none; }
 }
+
+/* Live round proof */
+.live-proof-stage { overflow: hidden; }
+.live-proof-canvas { position: relative; width: 100%; background: #0b0b0c; }
+.live-proof-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.live-proof-count { position: absolute; left: 12px; bottom: 12px; padding: 6px 14px; border-radius: 10px; background: rgba(5,5,5,.82); border-left: 3px solid var(--accent); color: #fff; font-size: 1.75rem; font-weight: 780; font-variant-numeric: tabular-nums; }
+.live-proof-note { margin: 10px 16px 14px; }
+.live-proof-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.live-proof-facts dd { margin: 2px 0 0; font-weight: 700; }

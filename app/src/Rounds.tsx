@@ -5,6 +5,8 @@ import { explorerLink, preview } from './config';
 import { useCameraDirectory, useRoundFeed, useClipHash, useEvidence, useEvidenceHash, useSourceCommitment } from './media';
 import { trafficStreams } from '../../client/src/live-video';
 import './pages.css';
+import { useCamera } from './chain';
+import { LiveProof } from './LiveProof';
 import { Replay } from './Replay';
 import { formatSol, phaseOf, roundPath, sideName, useClock } from './round';
 import { InlineError, ShortAddress } from './Wallet';
@@ -158,6 +160,13 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
   );
 }
 
+/** Live-camera rounds get the evidence replay; replay-clip rounds keep the clip proof. */
+function ProofSwitch({ round, address }: { round: Round; address: string }) {
+  const camera = useCamera(round.camera);
+  const stream = trafficStreams.find(entry => entry.name === camera.data?.name);
+  return stream ? <LiveProof round={round} address={address} stream={stream} /> : <ProofDetails round={round} address={address} />;
+}
+
 export function Proof() {
   const t = useT();
   const { id = '' } = useParams();
@@ -167,7 +176,7 @@ export function Proof() {
   return (
     <>
       <InlineError error={error} fallback="wallet.rpcError" />
-      {data ? <ProofDetails key={data.address} round={data.data} address={data.address} /> : (
+      {data ? <ProofSwitch key={data.address} round={data.data} address={data.address} /> : (
         <section className="panel empty"><h1>{t('proof.title')}</h1>
           <p>{isLoading ? t('proof.loading') : error ? t('proof.unavailable') : t('proof.notFound')}</p>
           <Link className="text-link" to="/rounds">{t('rounds.back')}</Link>

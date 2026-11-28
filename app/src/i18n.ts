@@ -330,6 +330,7 @@ const en = {
   'leaderboard.bot': 'Demo bot',
   'leaderboard.you': 'You',
   'leaderboard.note': 'Updated by the oracle after each round · last update {time}',
+  'proof.liveNote': 'Every detection the oracle published for this round, replayed in real time; the count rises when a tracked box crosses the gold line. No video is archived, only the boxes.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -666,6 +667,7 @@ const tr: Record<MessageKey, string> = {
   'leaderboard.bot': 'Demo bot',
   'leaderboard.you': 'Sen',
   'leaderboard.note': 'Oracle her turdan sonra günceller · son güncelleme {time}',
+  'proof.liveNote': 'Oracle’ın bu tur için yayınladığı tüm tespitler gerçek zamanlı tekrar oynatılıyor; takip edilen kutu altın çizgiyi geçince sayı artar. Video saklanmıyor, sadece kutular.',
 };
 
 export const dictionaries: Record<Lang, Record<MessageKey, string>> = { en, tr };
