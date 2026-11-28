@@ -67,13 +67,19 @@ export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficS
     let destroy: (() => void) | undefined;
     const play = () => void video.play().catch(() => { if (!closed) setState('paused'); });
     const fail = () => { if (!closed) setState('error'); };
-    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    // hls.js wherever Media Source Extensions exist (it can hold a set distance from the live edge);
+    // the browser's own HLS player only where they don't (iPhone).
+    if (!('MediaSource' in window) && video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = hlsUrl;
-      // Native HLS (iPhone): jump near the live edge too, so the picture matches the oracle's count.
-      video.addEventListener('loadedmetadata', () => {
-        const edge = video.seekable.length ? video.seekable.end(video.seekable.length - 1) : NaN;
-        if (Number.isFinite(edge) && edge - video.currentTime > 14) video.currentTime = Math.max(0, edge - 11);
-      }, { once: true });
+      // Native HLS starts at the oldest segment it loaded: once the newer ones are in, jump to ~11 s
+      // behind the newest, where the oracle reads, so the picture matches the count.
+      const until = Date.now() + 30_000;
+      const catchUp = () => {
+        const end = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0;
+        if (end - video.currentTime > 16) video.currentTime = end - 11;
+        if (end - video.currentTime <= 16 || Date.now() > until) video.removeEventListener('timeupdate', catchUp);
+      };
+      video.addEventListener('timeupdate', catchUp);
       play();
     } else {
       void import('hls.js').then(({ default: Hls }) => {
