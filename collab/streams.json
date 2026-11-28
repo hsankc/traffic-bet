@@ -1,0 +1,140 @@
+[
+  {
+    "id": "la-us61-goodwood",
+    "name": "la-us61-goodwood",
+    "title": "US 61 at Goodwood Blvd",
+    "city": "Baton Rouge",
+    "country": "US",
+    "hlsUrl": "https://ITSStreamingBR.dotd.la.gov/public/br-cam-025.streams/playlist.m3u8",
+    "attribution": "Louisiana DOTD · 511LA",
+    "sourceUrl": "https://511la.org/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0.02,
+        0.24,
+        0.98,
+        0.96
+      ]
+    },
+    "lon": -91.0888,
+    "lat": 30.4432,
+    "tz": "America/Chicago"
+  },
+  {
+    "id": "la-i310-us61",
+    "name": "la-i310-us61",
+    "title": "I-310 at US 61",
+    "city": "LaPlace",
+    "country": "US",
+    "hlsUrl": "https://ITSStreamingNO.dotd.la.gov/public/nor-cam-044.streams/playlist.m3u8",
+    "attribution": "Louisiana DOTD · 511LA",
+    "sourceUrl": "https://511la.org/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0.02,
+        0.24,
+        0.98,
+        0.96
+      ]
+    },
+    "lon": -90.3191,
+    "lat": 29.9754,
+    "tz": "America/Chicago"
+  },
+  {
+    "id": "la-i20-i49",
+    "name": "la-i20-i49",
+    "title": "I-20 at I-49",
+    "city": "Shreveport",
+    "country": "US",
+    "hlsUrl": "https://ITSStreamingBR2.dotd.la.gov/public/shr-cam-008.streams/playlist.m3u8",
+    "attribution": "Louisiana DOTD · 511LA",
+    "sourceUrl": "https://511la.org/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0.02,
+        0.24,
+        0.98,
+        0.96
+      ]
+    },
+    "lon": -93.7587,
+    "lat": 32.497,
+    "tz": "America/Chicago"
+  },
+  {
+    "id": "la-i220-us79",
+    "name": "la-i220-us79",
+    "title": "I-220 at US 79/80",
+    "city": "Shreveport",
+    "country": "US",
+    "hlsUrl": "https://ITSStreamingBR2.dotd.la.gov/public/shr-cam-029.streams/playlist.m3u8",
+    "attribution": "Louisiana DOTD · 511LA",
+    "sourceUrl": "https://511la.org/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0.02,
+        0.24,
+        0.98,
+        0.96
+      ]
+    },
+    "lon": -93.6324,
+    "lat": 32.5475,
+    "tz": "America/Chicago"
+  },
+  {
+    "id": "la-i10-highland",
+    "name": "la-i10-highland",
+    "title": "I-10 at Highland Rd",
+    "city": "Baton Rouge",
+    "country": "US",
+    "hlsUrl": "https://ITSStreamingBR.dotd.la.gov/public/br-cam-110.streams/playlist.m3u8",
+    "attribution": "Louisiana DOTD · 511LA",
+    "sourceUrl": "https://511la.org/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0.02,
+        0.24,
+        0.98,
+        0.96
+      ]
+    },
+    "lon": -91.0294,
+    "lat": 30.346,
+    "tz": "America/Chicago"
+  },
+  {
+    "id": "la-i20-barksdale",
+    "name": "la-i20-barksdale",
+    "title": "I-20 at Barksdale Avenue",
+    "city": "Bossier City",
+    "country": "US",
+    "hlsUrl": "https://ITSStreamingBR2.dotd.la.gov/public/shr-cam-014.streams/playlist.m3u8",
+    "attribution": "Louisiana DOTD · 511LA",
+    "sourceUrl": "https://511la.org/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0.02,
+        0.24,
+        0.98,
+        0.96
+      ]
+    },
+    "lon": -93.715,
+    "lat": 32.5137,
+    "tz": "America/Chicago"
+  }
+]

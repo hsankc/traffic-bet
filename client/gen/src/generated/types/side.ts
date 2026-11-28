@@ -17,6 +17,7 @@ import {
 
 export enum Side {
   Under,
+  Range,
   Over,
 }
 

@@ -78,7 +78,8 @@ export type Round = {
   host: Address;
   /** sha256 of the clip, committed before betting opens. */
   clipHash: ReadonlyUint8Array;
-  line: number;
+  rangeLo: number;
+  rangeHi: number;
   createdAt: bigint;
   betsCloseAt: bigint;
   windowEndAt: bigint;
@@ -89,6 +90,7 @@ export type Round = {
   evidenceHash: ReadonlyUint8Array;
   winningSide: Option<Side>;
   poolUnder: bigint;
+  poolRange: bigint;
   poolOver: bigint;
   fee: bigint;
   feeCollected: boolean;
@@ -103,7 +105,8 @@ export type RoundArgs = {
   host: Address | HasAddress;
   /** sha256 of the clip, committed before betting opens. */
   clipHash: ReadonlyUint8Array;
-  line: number;
+  rangeLo: number;
+  rangeHi: number;
   createdAt: number | bigint;
   betsCloseAt: number | bigint;
   windowEndAt: number | bigint;
@@ -114,6 +117,7 @@ export type RoundArgs = {
   evidenceHash: ReadonlyUint8Array;
   winningSide: OptionOrNullable<SideArgs>;
   poolUnder: number | bigint;
+  poolRange: number | bigint;
   poolOver: number | bigint;
   fee: number | bigint;
   feeCollected: boolean;
@@ -131,7 +135,8 @@ export function getRoundEncoder(): Encoder<RoundArgs> {
       ["camera", getAddressEncoder()],
       ["host", getAddressEncoder()],
       ["clipHash", fixEncoderSize(getBytesEncoder(), 32)],
-      ["line", getU32Encoder()],
+      ["rangeLo", getU32Encoder()],
+      ["rangeHi", getU32Encoder()],
       ["createdAt", getI64Encoder()],
       ["betsCloseAt", getI64Encoder()],
       ["windowEndAt", getI64Encoder()],
@@ -141,6 +146,7 @@ export function getRoundEncoder(): Encoder<RoundArgs> {
       ["evidenceHash", fixEncoderSize(getBytesEncoder(), 32)],
       ["winningSide", getOptionEncoder(getSideEncoder())],
       ["poolUnder", getU64Encoder()],
+      ["poolRange", getU64Encoder()],
       ["poolOver", getU64Encoder()],
       ["fee", getU64Encoder()],
       ["feeCollected", getBooleanEncoder()],
@@ -160,7 +166,8 @@ export function getRoundDecoder(): Decoder<Round> {
     ["camera", getAddressDecoder()],
     ["host", getAddressDecoder()],
     ["clipHash", fixDecoderSize(getBytesDecoder(), 32)],
-    ["line", getU32Decoder()],
+    ["rangeLo", getU32Decoder()],
+    ["rangeHi", getU32Decoder()],
     ["createdAt", getI64Decoder()],
     ["betsCloseAt", getI64Decoder()],
     ["windowEndAt", getI64Decoder()],
@@ -170,6 +177,7 @@ export function getRoundDecoder(): Decoder<Round> {
     ["evidenceHash", fixDecoderSize(getBytesDecoder(), 32)],
     ["winningSide", getOptionDecoder(getSideDecoder())],
     ["poolUnder", getU64Decoder()],
+    ["poolRange", getU64Decoder()],
     ["poolOver", getU64Decoder()],
     ["fee", getU64Decoder()],
     ["feeCollected", getBooleanDecoder()],

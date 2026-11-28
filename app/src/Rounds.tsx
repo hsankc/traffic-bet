@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { bytesToHex, type Round } from '../../client/src/index';
+import { bytesToHex, RoundStatus, type Round } from '../../client/src/index';
 import { useRound, useRounds } from './chain';
 import { explorerLink, preview } from './config';
 import { useRoundFeed, useClipHash, useEvidence, useEvidenceHash, useSourceCommitment } from './media';
@@ -22,7 +22,7 @@ export function Rounds() {
           <li key={round.id.toString()}>
             <Link className="panel round-row" to={roundPath(round.id)}>
               <h2>{t('live.round', { n: round.id.toString() })}</h2>
-              <span>{t('live.line', { n: `${round.line}.5` })}</span>
+              <span>{t('live.line', { n: `${round.rangeHi}.5` })}</span>
               <span className="phase">{t(`phase.${phaseOf(round, now, data.config?.challengeSecs).label}` as MessageKey)}</span>
               <b className="text-link" aria-hidden="true">→</b>
             </Link>
@@ -66,18 +66,18 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
   };
   const now = useClock();
   const { data, error: rpcError } = useRounds();
-  const { clip, liveCam, catalogReady, hidden, checking, error: catalogError } = useRoundFeed(round);
+  const { clip, liveCam, stream, catalogReady, hidden, checking, error: catalogError } = useRoundFeed(round);
   const aired = now >= Number(round.betsCloseAt);
-  const evidence = useEvidence(clip, aired);
+  const evidence = useEvidence(clip, aired, stream && round.status === RoundStatus.Settled ? round.id : undefined);
   const clipHash = useClipHash(aired ? clip : undefined);
   const evidenceHash = useEvidenceHash(evidence.bytes);
-  const sourceCommit = useSourceCommitment(liveCam, round);
+  const sourceCommit = useSourceCommitment(liveCam, round, stream);
   const source = (evidence.data?.evidence as { source?: { clipSha256?: string; lastModified?: number; lastModifiedIso?: string } } | undefined)?.source;
   const expectedClip = bytesToHex(round.clipHash);
   const expectedEvidence = bytesToHex(round.evidenceHash);
   const winner = round.winningSide.__option === 'Some' ? t(`side.${sideName(round.winningSide.value)}`) : '—';
   const fields = [
-    [t('proof.line'), `${round.line}.5`], [t('proof.created'), time(round.createdAt)],
+    [t('proof.line'), `${round.rangeHi}.5`], [t('proof.created'), time(round.createdAt)],
     [t('proof.betsClose'), time(round.betsCloseAt)], [t('proof.countingEnds'), time(round.windowEndAt)],
     [t('proof.deadline'), time(round.settleDeadline)], [t('proof.settled'), time(round.settledAt)],
     [t('proof.pool', { side: t('side.Under') }), `${formatSol(round.poolUnder)} SOL`], [t('proof.pool', { side: t('side.Over') }), `${formatSol(round.poolOver)} SOL`],
@@ -102,9 +102,10 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
         <section className="panel">
           <div className="section-heading"><h2>{t('proof.replay')}</h2></div>
           {aired && clip ? <Replay key={clip.id} clip={clip} overlay={evidence.data} />
-            : <div className="poster"><span>{hidden ? t('live.feedHidden') : checking ? t('live.feedUnavailable') : aired ? t('live.clipUnavailable') : t('proof.clipStandby')}</span></div>}
+            : <div className="poster"><span>{hidden ? t('live.feedHidden') : checking ? t('live.feedUnavailable')
+              : stream ? t('video.proofBoxes') : aired ? t('live.clipUnavailable') : t('proof.clipStandby')}</span></div>}
           <InlineError error={catalogError} />
-          {aired && catalogReady && !clip && !liveCam && !hidden && !checking && <p className="notice">{t('live.noClip')}</p>}
+          {aired && catalogReady && !clip && !liveCam && !stream && !hidden && !checking && <p className="notice">{t('live.noClip')}</p>}
           <InlineError error={evidence.error} fallback="proof.evidenceError" />
         </section>
         <section className="panel proof-checks">
@@ -112,10 +113,10 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
           {preview && <p className="muted">{t('proof.preview')}</p>}
           <InlineError error={clipHash.error ?? evidenceHash.error} />
           <dl>
-            {liveCam ? (
+            {liveCam || stream ? (
               <>
                 <Check label={t('proof.sourceCommit')} expected={!preview ? expectedClip : undefined} actual={sourceCommit.data} />
-                <Check label={t('proof.clipFile')} expected={source?.clipSha256} actual={clipHash.data} />
+                {liveCam && <Check label={t('proof.clipFile')} expected={source?.clipSha256} actual={clipHash.data} />}
               </>
             ) : (
               <Check label={t('proof.clipHash')} expected={!preview ? expectedClip : undefined} actual={clipHash.data} />

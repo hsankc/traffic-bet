@@ -92,7 +92,8 @@ export type CreateRoundInstruction<
 export type CreateRoundInstructionData = {
   discriminator: ReadonlyUint8Array;
   clipHash: ReadonlyUint8Array;
-  line: number;
+  rangeLo: number;
+  rangeHi: number;
   betsCloseAt: bigint;
   windowEndAt: bigint;
   settleDeadline: bigint;
@@ -100,7 +101,8 @@ export type CreateRoundInstructionData = {
 
 export type CreateRoundInstructionDataArgs = {
   clipHash: ReadonlyUint8Array;
-  line: number;
+  rangeLo: number;
+  rangeHi: number;
   betsCloseAt: number | bigint;
   windowEndAt: number | bigint;
   settleDeadline: number | bigint;
@@ -111,7 +113,8 @@ export function getCreateRoundInstructionDataEncoder(): FixedSizeEncoder<CreateR
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
       ["clipHash", fixEncoderSize(getBytesEncoder(), 32)],
-      ["line", getU32Encoder()],
+      ["rangeLo", getU32Encoder()],
+      ["rangeHi", getU32Encoder()],
       ["betsCloseAt", getI64Encoder()],
       ["windowEndAt", getI64Encoder()],
       ["settleDeadline", getI64Encoder()],
@@ -124,7 +127,8 @@ export function getCreateRoundInstructionDataDecoder(): FixedSizeDecoder<CreateR
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
     ["clipHash", fixDecoderSize(getBytesDecoder(), 32)],
-    ["line", getU32Decoder()],
+    ["rangeLo", getU32Decoder()],
+    ["rangeHi", getU32Decoder()],
     ["betsCloseAt", getI64Decoder()],
     ["windowEndAt", getI64Decoder()],
     ["settleDeadline", getI64Decoder()],
@@ -155,7 +159,8 @@ export type CreateRoundAsyncInput<
   round: TAccountRound;
   systemProgram?: TAccountSystemProgram;
   clipHash: CreateRoundInstructionDataArgs["clipHash"];
-  line: CreateRoundInstructionDataArgs["line"];
+  rangeLo: CreateRoundInstructionDataArgs["rangeLo"];
+  rangeHi: CreateRoundInstructionDataArgs["rangeHi"];
   betsCloseAt: CreateRoundInstructionDataArgs["betsCloseAt"];
   windowEndAt: CreateRoundInstructionDataArgs["windowEndAt"];
   settleDeadline: CreateRoundInstructionDataArgs["settleDeadline"];
@@ -295,7 +300,8 @@ export type CreateRoundInput<
   round: TAccountRound;
   systemProgram?: TAccountSystemProgram;
   clipHash: CreateRoundInstructionDataArgs["clipHash"];
-  line: CreateRoundInstructionDataArgs["line"];
+  rangeLo: CreateRoundInstructionDataArgs["rangeLo"];
+  rangeHi: CreateRoundInstructionDataArgs["rangeHi"];
   betsCloseAt: CreateRoundInstructionDataArgs["betsCloseAt"];
   windowEndAt: CreateRoundInstructionDataArgs["windowEndAt"];
   settleDeadline: CreateRoundInstructionDataArgs["settleDeadline"];

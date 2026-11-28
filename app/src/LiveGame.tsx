@@ -1,0 +1,191 @@
+// The live show: one global round at a time on a rotating camera (lead-owned).
+// Reads the latest round from devnet, plays that camera's live stream inside
+// GameScreen, shows bets of the open round, the live count (SSE, display only)
+// and lets a connected wallet bet Under / Range / Over.
+import { useEffect, useRef, useState } from 'react';
+import useSWR from 'swr';
+import { getBase64Encoder, isAddress, type Address } from '@solana/kit';
+import { useConnectedWallet } from '@solana/kit-plugin-wallet/react';
+import {
+  getBetDecoder, getBetSize, getPlaceBetInstructionAsync, RoundStatus, Side, type Round,
+} from '../../client/src/index';
+import { trafficStreams, type TrafficStream } from '../../client/src/live-video';
+import { useCamera, useExistingBet, useRounds } from './chain';
+import { preview, programAddress } from './config';
+import { GameScreen, type GameBet, type GameRound, type Outcome } from './GameScreen';
+import { LivePlayer } from './LivePlayer';
+import { isNearby } from './geo';
+import { WorldTransition } from './WorldTransition';
+import { walletClient } from './wallet-client';
+import { useTransaction } from './Wallet';
+import { useT } from './prefs';
+
+const RESULT_SECS = 6;
+const SIDE_OF: Record<Outcome, Side> = { under: Side.Under, range: Side.Range, over: Side.Over };
+const OUTCOME_OF: Record<number, Outcome> = { [Side.Under]: 'under', [Side.Range]: 'range', [Side.Over]: 'over' };
+
+// Map position and time zone per camera city (for the transition and local time).
+const PLACES: Record<string, { lat: number; lon: number; tz: string }> = {
+  'Baton Rouge': { lat: 30.45, lon: -91.19, tz: 'America/Chicago' },
+  LaPlace: { lat: 30.07, lon: -90.48, tz: 'America/Chicago' },
+  'New Orleans': { lat: 29.95, lon: -90.07, tz: 'America/Chicago' },
+  Lafayette: { lat: 30.22, lon: -92.02, tz: 'America/Chicago' },
+  Shreveport: { lat: 32.52, lon: -93.75, tz: 'America/Chicago' },
+  'Lake Charles': { lat: 30.23, lon: -93.22, tz: 'America/Chicago' },
+  Monroe: { lat: 32.51, lon: -92.12, tz: 'America/Chicago' },
+  Houma: { lat: 29.6, lon: -90.72, tz: 'America/Chicago' },
+  Kenner: { lat: 29.99, lon: -90.24, tz: 'America/Chicago' },
+};
+const placeOf = (s?: TrafficStream) => (s ? PLACES[s.city] ?? { lat: 31, lon: -92, tz: 'America/Chicago' } : undefined);
+const localTime = (tz: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date());
+const toSol = (lamports: bigint) => Number(lamports) / 1e9;
+
+/** Bets of one round (owner, side, amount) via getProgramAccounts. */
+function useRoundBets(round: Address | undefined) {
+  return useSWR(!preview && round ? ['round-bets', round] as const : null, async ([, address]) => {
+    const accounts = await walletClient.rpc.getProgramAccounts(programAddress, {
+      commitment: 'confirmed', encoding: 'base64',
+      filters: [{ dataSize: BigInt(getBetSize()) }, { memcmp: { offset: 8n, bytes: address, encoding: 'base58' } }],
+    }).send();
+    const decoder = getBetDecoder();
+    const base64 = getBase64Encoder();
+    return accounts.map(({ account }) => decoder.decode(base64.encode(account.data[0])))
+      .sort((a, b) => Number(b.placedAt - a.placedAt))
+      .map((bet): GameBet => ({ owner: bet.owner, outcome: OUTCOME_OF[bet.side], amount: toSol(bet.amount) }));
+  }, { refreshInterval: 3000 });
+}
+
+/** Display-only live count of the open round from the oracle's SSE feed. */
+function useLiveCount(roundId: string | undefined) {
+  const [count, setCount] = useState<number>();
+  useEffect(() => {
+    setCount(undefined);
+    if (!roundId || preview) return;
+    let source: EventSource | undefined;
+    let stopped = false;
+    void (async () => {
+      const res = await fetch('https://raw.githubusercontent.com/hsankc/traffic-bet/evidence/live/endpoint.json', { cache: 'no-store' });
+      if (!res.ok || stopped) return;
+      const { sse } = (await res.json()) as { sse?: string };
+      if (!sse || !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\//.test(sse)) return;
+      source = new EventSource(sse);
+      source.onmessage = ({ data }) => {
+        try {
+          const event = JSON.parse(data) as { round?: string; count?: number };
+          if (event.round === roundId && Number.isSafeInteger(event.count)) setCount(event.count);
+        } catch {
+          // untrusted display data
+        }
+      };
+    })().catch(() => {});
+    return () => {
+      stopped = true;
+      source?.close();
+    };
+  }, [roundId]);
+  return count;
+}
+
+function phaseOf(round: Round, now: number): Pick<GameRound, 'phase' | 'endsAt' | 'startedAt'> {
+  const close = Number(round.betsCloseAt);
+  const end = Number(round.windowEndAt);
+  if (round.status === RoundStatus.Open) {
+    if (now < close) return { phase: 'betting', endsAt: close, startedAt: Number(round.createdAt) };
+    if (now < end) return { phase: 'counting', endsAt: end, startedAt: close };
+    return { phase: 'waiting' };
+  }
+  if (round.status === RoundStatus.Settled && now - Number(round.settledAt) < RESULT_SECS) return { phase: 'result' };
+  return { phase: 'waiting' };
+}
+
+export function LiveGame() {
+  const t = useT();
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now() / 1000), 500);
+    return () => window.clearInterval(id);
+  }, []);
+  const { data, mutate } = useRounds();
+  const current = data?.rounds[0];
+  const round = current?.data;
+  const camera = useCamera((round?.camera ?? programAddress) as Address);
+  const stream = trafficStreams.find((s) => s.name === camera.data?.name);
+  const hidden = isNearby(stream?.country);
+  const bets = useRoundBets(current?.address);
+  const liveCount = useLiveCount(round?.id.toString());
+  const wallet = useConnectedWallet(walletClient);
+  const owner = wallet?.account.address && isAddress(wallet.account.address) ? wallet.account.address : undefined;
+  const existing = useExistingBet((current?.address ?? programAddress) as Address, owner);
+  const tx = useTransaction();
+
+  // World-map transition whenever the camera changes.
+  const lastStream = useRef<TrafficStream | undefined>(undefined);
+  const [transition, setTransition] = useState<{ from?: TrafficStream; to: TrafficStream }>();
+  useEffect(() => {
+    if (!stream || stream.id === lastStream.current?.id) return;
+    setTransition({ from: lastStream.current, to: stream });
+    lastStream.current = stream;
+  }, [stream]);
+
+  if (!round || !data?.config) {
+    return <section className="panel empty"><h1>{t('live.title')}</h1><p>{t('live.empty')}</p></section>;
+  }
+  const phase = phaseOf(round, now);
+  const settled = round.status === RoundStatus.Settled && round.winningSide.__option === 'Some';
+  const history = (data.rounds ?? []).slice(1).reverse()
+    .filter((r) => r.data.status === RoundStatus.Settled).map((r) => r.data.count);
+  const place = placeOf(stream);
+  const canBet = phase.phase === 'betting' && !!owner && owner !== round.host && existing.data === false && !hidden && !tx.pending && !tx.signature;
+  const betLabel = !owner ? t('slip.connect') : owner === round.host ? t('slip.host') : existing.data || tx.signature ? t('slip.placed')
+    : tx.pending ? t('slip.confirm') : hidden ? t('live.hiddenNotice') : undefined;
+
+  async function onBet(outcome: Outcome, amountSol: number) {
+    if (!current || !owner) return;
+    const lamports = BigInt(Math.round(amountSol * 1e9));
+    await tx.submit(async () => {
+      const ix = await getPlaceBetInstructionAsync({ bettor: walletClient.identity, round: current.address, side: SIDE_OF[outcome], amount: lamports });
+      const sent = await walletClient.sendTransaction([ix]);
+      return sent.context.signature;
+    });
+    void Promise.allSettled([existing.mutate(), bets.mutate(), mutate()]);
+  }
+
+  const gameRound: GameRound = {
+    id: round.id.toString(),
+    lo: round.rangeLo,
+    hi: round.rangeHi,
+    ...phase,
+    pools: { under: toSol(round.poolUnder), range: toSol(round.poolRange), over: toSol(round.poolOver) },
+    bettors: round.bettors,
+    liveCount: liveCount ?? (phase.phase === 'counting' ? 0 : undefined),
+    result: settled && round.winningSide.__option === 'Some' ? { count: round.count, outcome: OUTCOME_OF[round.winningSide.value] } : undefined,
+  };
+
+  return (
+    <GameScreen
+      camera={{
+        name: stream?.title ?? camera.data?.name ?? '',
+        city: hidden ? t('live.hiddenTitle') : stream?.city ?? '—',
+        country: stream ? `${stream.country}${place ? ` · ${localTime(place.tz)}` : ''}` : '',
+        attribution: stream?.attribution,
+      }}
+      round={gameRound}
+      feeBps={data.config.feeBps}
+      bets={bets.data ?? []}
+      history={history}
+      canBet={canBet}
+      busy={tx.pending}
+      betLabel={betLabel}
+      onBet={(o, s) => void onBet(o, s)}
+    >
+      {stream && !hidden ? <LivePlayer camera={stream} /> : <div className="poster">{hidden ? t('live.feedHidden') : t('live.feedUnavailable')}</div>}
+      {transition && place && (
+        <WorldTransition
+          from={placeOf(transition.from)}
+          to={{ ...placeOf(transition.to)!, city: transition.to.city, country: transition.to.country }}
+          onDone={() => setTransition(undefined)}
+        />
+      )}
+    </GameScreen>
+  );
+}

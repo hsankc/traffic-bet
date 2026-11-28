@@ -68,7 +68,7 @@ export function Board({ rounds, selected, onSelect }: {
                 <span className="board-body">
                   <strong>{title}</strong>
                   <span className="muted small">
-                    {t('live.round', { n: data.id.toString() })} · {t('live.line', { n: `${data.line}.5` })}
+                    {t('live.round', { n: data.id.toString() })} · {t('live.line', { n: `${data.rangeHi}.5` })}
                     {!live && row?.clip ? ` · ${t('board.replay')}` : ''}
                   </span>
                   <span className="board-foot">

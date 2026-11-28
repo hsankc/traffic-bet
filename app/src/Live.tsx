@@ -3,11 +3,13 @@ import { useConnectedWallet } from '@solana/kit-plugin-wallet/react';
 import { isAddress, type Address } from '@solana/kit';
 import { Link, useSearchParams } from 'react-router-dom';
 import { bytesToHex, getPlaceBetInstructionAsync, RoundStatus, Side, type Round } from '../../client/src/index';
+import { LIVE_WINDOW_SECS, liveWindowStart, trafficStreams } from '../../client/src/live-video';
 import { clipTitle, FairPlayNotice } from './Cameras';
 import { useExistingBet, useRounds } from './chain';
 import { isNearby, locationLabel } from './geo';
-import { clipUrl, useCameraDirectory, useEvidence, useRoundFeed, type Clip } from './media';
+import { clipUrl, useCameraDirectory, useClipCatalog, useEvidence, useRoundFeed, type Clip } from './media';
 import { Board, LiveFeed, orderRounds, StatsPanel } from './LiveBoard';
+import { LivePlayer, useLiveCounts } from './LivePlayer';
 import { preview } from './config';
 import { Replay } from './Replay';
 import { clockText, formatSol, nowSeconds, parseSol, phaseOf, poolFor, roundPath, sideName, useClock } from './round';
@@ -77,7 +79,7 @@ function BetPanel({ round, address, betting, feeBps, refresh }: {
                 <label key={option} className={sideName(option).toLowerCase()}>
                   <input type="radio" name="side" checked={option === side} onChange={() => setSide(option)} />
                   <span>
-                    <b>{sideLabel(option)} {round.line}.5</b>
+                    <b>{sideLabel(option)} {round.rangeHi}.5</b>
                     <small>{m ? t('slip.now', { x: m.toFixed(2) }) : t('slip.noStakes')}</small>
                   </span>
                 </label>
@@ -159,9 +161,9 @@ function Pools({ round, feeBps }: { round: Round; feeBps: number }) {
   return (
     <div className="pools">
       <div className="pools-row">
-        <div className="pool under"><span>{t('side.Under')} {round.line}.5</span><strong>{formatSol(round.poolUnder)}<small> SOL</small></strong><em>{payout(Side.Under)}</em></div>
+        <div className="pool under"><span>{t('side.Under')} {round.rangeHi}.5</span><strong>{formatSol(round.poolUnder)}<small> SOL</small></strong><em>{payout(Side.Under)}</em></div>
         <div className="pool total"><span>{t('live.totalPool')}</span><strong>{formatSol(total)}<small> SOL</small></strong><em>{round.bettors === 1 ? t('live.bettor') : t('live.bettors', { n: round.bettors })}</em></div>
-        <div className="pool over"><span>{t('side.Over')} {round.line}.5</span><strong>{formatSol(round.poolOver)}<small> SOL</small></strong><em>{payout(Side.Over)}</em></div>
+        <div className="pool over"><span>{t('side.Over')} {round.rangeHi}.5</span><strong>{formatSol(round.poolOver)}<small> SOL</small></strong><em>{payout(Side.Over)}</em></div>
       </div>
       <div className="pools-bar" role="img" aria-label={t('live.poolShare', { under: underShare.toFixed(0), over: (100 - underShare).toFixed(0) })}>
         <i style={{ width: `${underShare}%` }} />
@@ -170,18 +172,18 @@ function Pools({ round, feeBps }: { round: Round; feeBps: number }) {
   );
 }
 
-function RecentRounds({ rounds }: { rounds: { address: Address; data: Round }[] }) {
+function RecentRounds({ rounds, empty }: { rounds: { address: Address; data: Round }[]; empty?: string }) {
   const t = useT();
   const { rows } = useCameraDirectory();
   const byCamera = new Map(rows.map((row) => [row.publicKey, row]));
-  if (rounds.length === 0) return null;
+  if (rounds.length === 0 && !empty) return null;
   return (
     <section className="recent" aria-labelledby="recent-title">
       <div className="recent-head">
         <h2 id="recent-title">{t('live.recent')}</h2>
         <Link className="text-link" to="/rounds">{t('live.allRounds')}</Link>
       </div>
-      <ol className="recent-list">
+      {!rounds.length ? <p className="muted">{empty}</p> : <ol className="recent-list">
         {rounds.map(({ address, data }) => {
           const row = byCamera.get(data.camera);
           const clip = row?.clip;
@@ -191,10 +193,11 @@ function RecentRounds({ rounds }: { rounds: { address: Address; data: Round }[] 
             <li key={address}>
               <Link className="recent-item" to={roundPath(data.id)}>
                 <span className="muted">#{data.id.toString()}</span>
-                <span className="recent-place">{hidden ? t('live.hiddenNear') : row?.live ? row.live.title : clip ? clip.city === 'Undisclosed' ? clipTitle(clip, t) : clip.city : t('live.camera')}</span>
+                <span className="recent-place">{hidden ? t('live.hiddenNear') : row?.stream?.title ?? row?.live?.title
+                  ?? (clip ? clip.city === 'Undisclosed' ? clipTitle(clip, t) : clip.city : t('live.camera'))}</span>
                 {winner !== undefined ? (
                   <>
-                    <span className="recent-score"><b>{data.count}</b> / {data.line}.5</span>
+                    <span className="recent-score"><b>{data.count}</b> / {data.rangeHi}.5</span>
                     <span className={`tag ${sideName(winner).toLowerCase()}`}>{t(`side.${sideName(winner)}` as MessageKey)}</span>
                   </>
                 ) : (
@@ -204,7 +207,7 @@ function RecentRounds({ rounds }: { rounds: { address: Address; data: Round }[] 
             </li>
           );
         })}
-      </ol>
+      </ol>}
     </section>
   );
 }
@@ -233,14 +236,14 @@ function LiveRound({ round, address, feeBps, hostShareBps, challengeSecs, refres
     ? placeCountry === 'XX' ? t('cameras.undisclosed') : locationLabel(clip?.city ?? liveCam?.city, placeCountry)
     : undefined;
   const phaseLabel = waiting ? 'Waiting' : phase.label;
-  const chips = <StageChips live={phase.label === 'Counting' || (Boolean(liveCam) && !settled && !waiting)} status={phaseLabel} place={place} line={round.line} />;
+  const chips = <StageChips live={phase.label === 'Counting' || (Boolean(liveCam) && !settled && !waiting)} status={phaseLabel} place={place} line={round.rangeHi} />;
   return (
     <>
       <div className="live-heading">
         <div>
           <div className="eyebrow"><i /> {t('live.round', { n: round.id.toString() })} <span className="phase">{t(`phase.${phaseLabel}` as MessageKey)}</span></div>
           <h1>{hidden ? t('live.hiddenTitle') : liveCam ? liveCam.title : clip ? clipTitle(clip, t) : name ?? t('live.title')}</h1>
-          <p className="line"><b>{t('live.overWins', { n: round.line + 1 })}</b><span>{t('live.underWins', { n: round.line })}</span></p>
+          <p className="line"><b>{t('live.overWins', { n: round.rangeHi + 1 })}</b><span>{t('live.underWins', { n: round.rangeHi })}</span></p>
         </div>
         {waiting && (
           <div className="clock">
@@ -293,23 +296,54 @@ function LiveRound({ round, address, feeBps, hostShareBps, challengeSecs, refres
         <BetPanel key={wallet?.account.address} round={round} address={address} feeBps={feeBps}
           betting={betting && !hidden && !checking} refresh={refresh} />
       </div>
-      {liveCam && <StatsPanel cam={liveCam} line={round.line} />}
+      {liveCam && <StatsPanel cam={liveCam} line={round.rangeHi} />}
       <RecentRounds rounds={recent} />
     </>
   );
 }
 
-export function Live() {
+function ReplayGallery() {
+  const t = useT();
+  const { data } = useClipCatalog();
+  const [selection, setSelection] = useState('');
+  const clips = data?.filter(clip => !isNearby(clip.country)) ?? [];
+  const clip = clips.find(item => item.id === selection) ?? clips[0];
+  const { data: overlay } = useEvidence(clip, Boolean(clip));
+  if (!clip) return null;
+  return (
+    <section className="replay-gallery" aria-labelledby="replay-gallery-title">
+      <div className="live-page-nav">
+        <h2 id="replay-gallery-title">{t('video.demoClips')}</h2>
+        <div className="chips" role="group" aria-label={t('video.demoClips')}>
+          {clips.map(item => (
+            <button key={item.id} type="button" className="chip-btn" aria-pressed={item.id === clip.id}
+              onClick={() => setSelection(item.id)}>{clipTitle(item, t)}</button>
+          ))}
+        </div>
+      </div>
+      <div className="panel broadcast"><Replay key={clip.id} clip={clip} overlay={overlay} /></div>
+    </section>
+  );
+}
+
+function Replays() {
   const t = useT();
   const { data, error, isLoading, mutate } = useRounds();
   const [params, setParams] = useSearchParams();
+  const { rows } = useCameraDirectory();
   const now = useClock(1000);
-  const rounds = data?.rounds ?? [];
+  const streams = new Set(rows.filter(row => row.stream).map(row => row.publicKey));
+  const rounds = (data?.rounds ?? []).filter(({ data: round }) => !streams.has(round.camera));
   const wanted = params.get('round');
   // Default view: the open round that closes soonest, else the newest round.
   const current = rounds.find(({ data: round }) => round.id.toString() === wanted) ?? orderRounds(rounds, now)[0];
   return (
     <>
+      <header className="live-page-nav">
+        <h1>{t('video.replays')}</h1>
+        <Link className="text-link" to="/live">{t('video.title')}</Link>
+      </header>
+      {!wanted && <ReplayGallery />}
       <InlineError error={error} fallback="wallet.rpcError" />
       {current && data?.config ? (
         <>
@@ -319,11 +353,90 @@ export function Live() {
         </>
       ) : (
         <section className="panel empty">
-          <h1>{t('live.title')}</h1>
           <p>{isLoading ? t('live.loading') : error ? t('live.unavailable') : t('live.empty')}</p>
           <Link className="text-link" to="/how">{t('nav.how')}</Link>
         </section>
       )}
     </>
   );
+}
+
+function ContinuousLive() {
+  const t = useT();
+  const [params, setParams] = useSearchParams();
+  const now = useClock(500);
+  const wallet = useConnectedWallet(walletClient);
+  const { data, error, isLoading, mutate } = useRounds();
+  const { rows, cameraError } = useCameraDirectory();
+  const hidden = new Set(rows.filter(row => row.hidden && row.stream).map(row => row.stream!.id));
+  const cameras = trafficStreams.filter(stream => !isNearby(stream.country) && !hidden.has(stream.id));
+  const camera = cameras.find(stream => stream.id === params.get('camera')) ?? cameras[0];
+  const counts = useLiveCounts(Boolean(camera));
+  const event = camera && counts[camera.id];
+  const counter = event && event.windowStart === liveWindowStart(now) && now - event.t <= 5 ? event : undefined;
+  const account = rows.find(row => row.stream?.id === camera?.id && row.stream && !row.hidden);
+  const rounds = (data?.rounds ?? []).filter(({ data: round }) => round.camera === account?.publicKey
+    && round.windowEndAt - round.betsCloseAt === BigInt(LIVE_WINDOW_SECS));
+  const next = orderRounds(rounds, now).find(({ data: round }) => round.status === RoundStatus.Open && Number(round.betsCloseAt) > now);
+  const recent = rounds.filter(({ data: round }) => round.status !== RoundStatus.Open).slice(0, 8);
+  const select = (id: string) => setParams({ camera: id }, { replace: true });
+  return (
+    <>
+      <header className="live-page-nav">
+        <h1>{t('video.title')}</h1>
+        <Link className="text-link" to="/live?view=replays">{t('video.replays')} →</Link>
+      </header>
+      <FairPlayNotice count={trafficStreams.length - cameras.length} />
+      <InlineError error={error ?? cameraError} fallback="wallet.rpcError" />
+      {camera ? (
+        <>
+          <div className="camera-tabs" role="tablist" aria-label={t('video.title')}>
+            {cameras.map((stream, index) => (
+              <button key={stream.id} id={`camera-tab-${stream.id}`} type="button" role="tab" aria-controls="camera-feed"
+                aria-selected={camera.id === stream.id} tabIndex={camera.id === stream.id ? 0 : -1} onClick={() => select(stream.id)}
+                onKeyDown={event => {
+                  const target = event.key === 'Home' ? 0 : event.key === 'End' ? cameras.length - 1
+                    : event.key === 'ArrowRight' ? (index + 1) % cameras.length
+                      : event.key === 'ArrowLeft' ? (index + cameras.length - 1) % cameras.length : undefined;
+                  if (target === undefined) return;
+                  event.preventDefault();
+                  select(cameras[target].id);
+                  document.getElementById(`camera-tab-${cameras[target].id}`)?.focus();
+                }}>{stream.title}</button>
+            ))}
+          </div>
+          <div id="camera-feed" role="tabpanel" aria-labelledby={`camera-tab-${camera.id}`} tabIndex={0}>
+            <div className="live-grid live-video-grid">
+              <section className="panel broadcast">
+                <h2 className="live-video-title">{camera.title}</h2>
+                <LivePlayer key={camera.id} camera={camera} counter={counter} />
+              </section>
+              <div className="live-video-market">
+                <section className="panel broadcast">
+                  <div className="live-next-heading">
+                    <h2>{t('video.next')}</h2>
+                    {next ? (
+                      <Countdown now={now} endsAt={Number(next.data.betsCloseAt)} startedAt={Number(next.data.createdAt)}
+                        label={t('live.betsClose')} />
+                    ) : <p className="muted">{isLoading ? t('live.loading') : t('video.awaitingRound')}</p>}
+                  </div>
+                  {next && data?.config && <Pools round={next.data} feeBps={data.config.feeBps} />}
+                </section>
+                {next && data?.config && (
+                  <BetPanel key={`${next.address}:${wallet?.account.address ?? ''}`} address={next.address} round={next.data}
+                    betting feeBps={data.config.feeBps} refresh={mutate} />
+                )}
+              </div>
+            </div>
+            <RecentRounds rounds={recent} empty={t('video.noResults')} />
+          </div>
+        </>
+      ) : <p className="panel empty">{t('live.feedHidden')}</p>}
+    </>
+  );
+}
+
+export function Live() {
+  const [params] = useSearchParams();
+  return params.has('round') || params.get('view') === 'replays' ? <Replays /> : <ContinuousLive />;
 }

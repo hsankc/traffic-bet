@@ -1,0 +1,168 @@
+import { useEffect, useRef, useState } from 'react';
+import { liveWindowStart, trafficStreams, type LiveCount, type TrafficStream } from '../../client/src/live-video';
+import { locationLabel } from './geo';
+import { useT } from './prefs';
+
+const cameraIds = new Set(trafficStreams.map(camera => camera.id));
+
+export function useLiveCounts(enabled: boolean) {
+  const [counts, setCounts] = useState<Record<string, LiveCount>>({});
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    let source: EventSource | undefined;
+    void (async () => {
+      const response = await fetch(`${import.meta.env.BASE_URL}live/config.json`, { signal: controller.signal });
+      if (!response.ok) return;
+      const { topic, baseUrl = 'https://ntfy.sh' } = await response.json();
+      if (controller.signal.aborted || typeof topic !== 'string' || !/^crossline-live-[a-z0-9]{8}$/.test(topic)) return;
+      source = new EventSource(`${baseUrl.replace(/\/$/, '')}/${encodeURIComponent(topic)}/sse`);
+      source.onmessage = ({ data }) => {
+        try {
+          const envelope = JSON.parse(data);
+          if (envelope.event !== 'message') return;
+          const payload: unknown = JSON.parse(envelope.message);
+          const batch = Array.isArray(payload) ? payload : [payload];
+          const now = Date.now() / 1000;
+          const updates = batch.filter((event): event is LiveCount => event && cameraIds.has(event.cameraId)
+            && Number.isSafeInteger(event.count) && event.count >= 0
+            && Number.isSafeInteger(event.t) && Math.abs(event.t - now) < 10
+            && event.windowStart === liveWindowStart(event.t));
+          if (updates.length) setCounts(previous => {
+            const current = { ...previous };
+            for (const event of updates) {
+              if (!current[event.cameraId] || event.t > current[event.cameraId].t) current[event.cameraId] = event;
+            }
+            return current;
+          });
+        } catch {
+          // Public topic messages are untrusted display data.
+        }
+      };
+    })().catch(() => {});
+    return () => {
+      controller.abort();
+      source?.close();
+    };
+  }, [enabled]);
+  return counts;
+}
+
+export function LivePlayer({ camera, counter }: { camera: TrafficStream; counter?: LiveCount }) {
+  const t = useT();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<'loading' | 'playing' | 'paused' | 'error'>('loading');
+  const { hlsUrl, zone } = camera;
+
+  useEffect(() => {
+    const video = videoRef.current!;
+    let closed = false;
+    let destroy: (() => void) | undefined;
+    const play = () => void video.play().catch(() => { if (!closed) setState('paused'); });
+    const fail = () => { if (!closed) setState('error'); };
+    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = hlsUrl;
+      play();
+    } else {
+      void import('hls.js').then(({ default: Hls }) => {
+        if (closed) return;
+        if (!Hls.isSupported()) { fail(); return; }
+        const hls = new Hls();
+        destroy = () => hls.destroy();
+        hls.on(Hls.Events.MANIFEST_PARSED, play);
+        hls.on(Hls.Events.ERROR, (_, error) => {
+          if (error.fatal) { hls.destroy(); fail(); }
+        });
+        hls.loadSource(hlsUrl);
+        hls.attachMedia(video);
+      }).catch(fail);
+    }
+    return () => {
+      closed = true;
+      destroy?.();
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }, [hlsUrl, attempt]);
+
+  useEffect(() => {
+    const video = videoRef.current!;
+    const canvas = canvasRef.current!;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    const draw = () => {
+      const { clientWidth, clientHeight, videoWidth, videoHeight } = video;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(clientWidth * dpr);
+      canvas.height = Math.round(clientHeight * dpr);
+      if (!videoWidth || !videoHeight) return;
+      const scale = Math.min(canvas.width / videoWidth, canvas.height / videoHeight);
+      const width = videoWidth * scale;
+      const height = videoHeight * scale;
+      context.translate((canvas.width - width) / 2, (canvas.height - height) / 2);
+      const [left, top, right, bottom] = zone.roi;
+      const bounds = [left * width, top * height, (right - left) * width, (bottom - top) * height] as const;
+      context.fillStyle = 'rgba(245, 197, 24, .22)';
+      context.fillRect(...bounds);
+      context.lineWidth = dpr;
+      context.strokeStyle = 'rgba(245, 197, 24, .7)';
+      context.strokeRect(...bounds);
+      context.beginPath();
+      if (zone.axis === 'y') {
+        context.moveTo(left * width, zone.pos * height);
+        context.lineTo(right * width, zone.pos * height);
+      } else {
+        context.moveTo(zone.pos * width, top * height);
+        context.lineTo(zone.pos * width, bottom * height);
+      }
+      context.lineWidth = 2 * dpr;
+      context.strokeStyle = '#f5c518';
+      context.stroke();
+    };
+    const observer = new ResizeObserver(draw);
+    observer.observe(video);
+    video.addEventListener('resize', draw);
+    draw();
+    return () => {
+      observer.disconnect();
+      video.removeEventListener('resize', draw);
+    };
+  }, [zone]);
+
+  return (
+    <>
+      <div className="replay live-video-stage">
+        <video ref={videoRef} autoPlay muted playsInline aria-label={camera.title}
+          onPlaying={() => setState('playing')} onWaiting={() => setState(previous => previous === 'playing' ? 'loading' : previous)}
+          onError={() => setState('error')} />
+        <canvas ref={canvasRef} aria-hidden="true" />
+        <div className="stage-chips">
+          <span className={state === 'playing' ? 'chip live' : 'chip'}><i />{state === 'playing' ? t('video.live') : t('video.feed')}</span>
+        </div>
+        {state !== 'playing' && (
+          <div className="live-video-status" role="status">
+            {state === 'loading' ? t('video.connecting') : state === 'error' ? t('video.unavailable') : null}
+            {state === 'error' || state === 'paused' ? (
+              <button className="chip-btn" type="button" onClick={() => {
+                if (state === 'paused') void videoRef.current?.play().catch(() => setState('paused'));
+                else { setState('loading'); setAttempt(value => value + 1); }
+              }}>{t(state === 'error' ? 'video.retry' : 'video.play')}</button>
+            ) : null}
+          </div>
+        )}
+        <div className="counter live-video-counter">
+          <span>{t('video.currentCount')}</span>
+          <strong>{counter?.count ?? '—'}</strong>
+        </div>
+      </div>
+      <div className="live-video-caption">
+        <span>{locationLabel(camera.city, camera.country)}</span>
+        <a className="text-link" href={camera.sourceUrl} target="_blank" rel="noreferrer">{camera.attribution}</a>
+        <span>{t(counter ? 'video.displayCount' : 'video.awaitingCount')}</span>
+      </div>
+    </>
+  );
+}

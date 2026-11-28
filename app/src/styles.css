@@ -444,6 +444,25 @@ fieldset:disabled .side-toggle span, fieldset:disabled .amount { opacity: .65; c
 .wordmark-text b, .intro-word b { color: var(--accent-text); font-weight: inherit; }
 
 /* Live board, feed and camera stats */
+.live-page-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px 16px; margin-bottom: 16px; }
+.live-page-nav :is(h1, h2), .live-page-nav .chips { margin: 0; }
+.camera-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.camera-tabs button { min-height: 40px; padding: 7px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink-2); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
+.camera-tabs button[aria-selected="true"], .replay-gallery button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); }
+.live-video-grid { grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr); }
+.live-video-title { margin: 0; padding: 14px 18px; font-size: 1.125rem; }
+.live-video-stage { overflow: hidden; color: #f7f3e7; }
+.live-video-stage .chip { text-transform: uppercase; }
+.live-video-status { z-index: 2; display: grid; justify-items: center; gap: 8px; max-width: calc(100% - 24px); text-align: center; }
+.live-video-caption { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 12px 18px; color: var(--muted); font-size: .8125rem; }
+.live-video-caption > :last-child { flex-basis: 100%; }
+.live-video-market { min-width: 0; display: grid; gap: 12px; }
+.live-next-heading { padding: 14px 18px; }
+.live-next-heading h2, .live-next-heading p { margin: 0 0 8px; }
+.live-next-heading .clock { width: 100%; min-width: 0; }
+.replay-gallery { max-width: 780px; margin-bottom: 24px; }
+@media (max-width: 880px) { .live-video-grid { grid-template-columns: minmax(0, 1fr); } }
+
 .board { margin-bottom: 20px; }
 .board-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 10px; }
 .board-head h2 { margin: 0; font-size: 1.0625rem; }

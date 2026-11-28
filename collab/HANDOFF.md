@@ -69,3 +69,30 @@ D1 / S1 — demo script and submission texts
 Files: docs/DEMO.md, docs/SUBMISSION.md
 How to run: Documentation only; no runtime command required. Follow the pre-recording checklist in docs/DEMO.md.
 Open problems: Demo video link remains TODO; use the TfL live round when available, otherwise record the labeled bundled replay fallback.
+
+## U1 — Counter tests and architecture
+
+- Added `client/test/counting.test.ts`, the test script in `client/package.json`, and `docs/ARCHITECTURE.md`.
+- From the repo root, run `npm -w client test`. On this PowerShell setup use `npm.cmd -w client test`.
+- Result on Node 24.11.1 was 10 passed, 0 failed, including all three bundled evidence recounts.
+- Open problems for U1: none.
+
+## LV1 — Continuous live video (DEMO, devnet test SOL)
+
+- Catalog and display configuration are in `collab/streams.json`, `client/src/live-video.ts`, and `app/public/live/config.json`. Three attributed Caltrans HLS endpoints came from the official District 3 catalog. Zone coordinates are provisional.
+- UI is in `app/src/{Live,LivePlayer,Rounds}.tsx`, `app/src/{chain,i18n,media}.ts`, and `app/src/styles.css`. Replays are at `#/live?view=replays`. The existing country filter applies.
+- Oracle changes are in `oracle/src/{live-video,live-video-frames,detect-yolox,setup}.ts` and `oracle/package.json`. Video cameras use the existing operator wallet as host. Evidence JSON is written to the ignored `app/public/evidence/live/` directory.
+- From the root, run `npm -w app run build`, `npx --offline -w oracle tsc --noEmit -p .`, and `npm -w oracle run live:video -- --file app/public/clips/nyc-d.mp4`. In PowerShell use `npm.cmd` / `npx.cmd` if script signing blocks the shims.
+- All three commands passed. The dry run simulated the schedule and median, decoded 300 frames at 5 fps (640×277), counted 10 crossings, and reproduced the count from the serialized evidence.
+- Offline Chromium passed at 360/390/1440 px in EN/TR and both themes with local HLS and mocked RPC/SSE. Tested the overlay, camera tabs, live counts, countdown/pools/bet slip, recent results, and Replays. Vite reported its bundle-size warning.
+- For Claude on devnet, use `npm -w oracle run setup -- --live-video-only`, then `npm -w oracle run live:video`. Add `-- --camera caltrans-bryte-bend` for a single camera or `-- --publish` to enable the evidence worktree publisher.
+- Open: verify live HLS playback/CORS, ffmpeg throughput, camera-zone placement, Safari native playback, devnet transactions, and evidence publishing. Incomplete windows are left eligible for permissionless expiry. Evidence includes detections and crossings. MP4 capture was omitted.
+- ntfy.sh's free limits cannot sustain 1 Hz continuously. The publisher honors `Retry-After`. A hosted ntfy endpoint can be set via `baseUrl` in `app/public/live/config.json`; an optional publish token comes from `NTFY_TOKEN`.
+
+## M3A — Camera transition (DEMO)
+
+- Added `app/src/WorldTransition.tsx`, `app/src/world-transition.css`, `app/src/worldDots.ts`, `app/src/WorldTransition.demo.md`, and `scripts/gen-world-dots.mjs`.
+- Mount in the positioned camera stage per the demo notes. Regenerate the 21,837-byte land mask with `node scripts/gen-world-dots.mjs`.
+- `npm.cmd -w app run build` and `node_modules/.bin/tsc.cmd -b app --incremental false` passed. Vite reported its bundle-size warning.
+- Standalone Chromium checks passed at 360/390/1440 px in both themes, including destination centering, fade completion, and reduced motion.
+- Open: mount the component in the lead-owned live camera switcher.

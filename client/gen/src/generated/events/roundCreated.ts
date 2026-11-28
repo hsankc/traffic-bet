@@ -48,7 +48,8 @@ export type RoundCreatedEvent = {
   id: bigint;
   camera: Address;
   clipHash: ReadonlyUint8Array;
-  line: number;
+  rangeLo: number;
+  rangeHi: number;
   betsCloseAt: bigint;
   windowEndAt: bigint;
 };
@@ -57,7 +58,8 @@ export type RoundCreatedEventArgs = {
   id: number | bigint;
   camera: Address | HasAddress;
   clipHash: ReadonlyUint8Array;
-  line: number;
+  rangeLo: number;
+  rangeHi: number;
   betsCloseAt: number | bigint;
   windowEndAt: number | bigint;
 };
@@ -69,7 +71,8 @@ export function getRoundCreatedEventEncoder(): FixedSizeEncoder<RoundCreatedEven
       ["id", getU64Encoder()],
       ["camera", getAddressEncoder()],
       ["clipHash", fixEncoderSize(getBytesEncoder(), 32)],
-      ["line", getU32Encoder()],
+      ["rangeLo", getU32Encoder()],
+      ["rangeHi", getU32Encoder()],
       ["betsCloseAt", getI64Encoder()],
       ["windowEndAt", getI64Encoder()],
     ]),
@@ -84,7 +87,8 @@ export function getRoundCreatedEventDecoder(): FixedSizeDecoder<RoundCreatedEven
       ["id", getU64Decoder()],
       ["camera", getAddressDecoder()],
       ["clipHash", fixDecoderSize(getBytesDecoder(), 32)],
-      ["line", getU32Decoder()],
+      ["rangeLo", getU32Decoder()],
+      ["rangeHi", getU32Decoder()],
       ["betsCloseAt", getI64Decoder()],
       ["windowEndAt", getI64Decoder()],
     ]),

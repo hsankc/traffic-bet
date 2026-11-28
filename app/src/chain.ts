@@ -53,7 +53,7 @@ async function loadRounds() {
   if (!config.exists) return { config: null, rounds: [] };
   const count = config.data.roundCount;
   const addresses = await Promise.all(Array.from(
-    { length: Number(count > 16n ? 16n : count) }, (_, index) => findRoundPda(count - BigInt(index + 1)),
+    { length: Number(count > 48n ? 48n : count) }, (_, index) => findRoundPda(count - BigInt(index + 1)),
   ));
   const accounts = addresses.length ? await fetchAllMaybeRound(rpc, addresses, confirmed) : [];
   return { config: config.data, rounds: accounts.flatMap(account => account.exists ? [account] : []) };

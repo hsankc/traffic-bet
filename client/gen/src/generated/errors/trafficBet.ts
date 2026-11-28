@@ -53,8 +53,10 @@ export const TRAFFIC_BET_ERROR__CAMERA_NOT_APPROVED = 0x1780; // 6016
 export const TRAFFIC_BET_ERROR__HOST_CANNOT_BET = 0x1781; // 6017
 /** HostShareTooHigh: Host share must be at most 100% */
 export const TRAFFIC_BET_ERROR__HOST_SHARE_TOO_HIGH = 0x1782; // 6018
+/** InvalidRange: Range must satisfy range_lo <= range_hi */
+export const TRAFFIC_BET_ERROR__INVALID_RANGE = 0x1783; // 6019
 /** MathOverflow: Arithmetic overflow */
-export const TRAFFIC_BET_ERROR__MATH_OVERFLOW = 0x1783; // 6019
+export const TRAFFIC_BET_ERROR__MATH_OVERFLOW = 0x1784; // 6020
 
 export type TrafficBetError =
   | typeof TRAFFIC_BET_ERROR__BETTING_CLOSED
@@ -69,6 +71,7 @@ export type TrafficBetError =
   | typeof TRAFFIC_BET_ERROR__INVALID_CAMERA
   | typeof TRAFFIC_BET_ERROR__INVALID_CHALLENGE_WINDOW
   | typeof TRAFFIC_BET_ERROR__INVALID_COUNTRY
+  | typeof TRAFFIC_BET_ERROR__INVALID_RANGE
   | typeof TRAFFIC_BET_ERROR__INVALID_SCHEDULE
   | typeof TRAFFIC_BET_ERROR__MATH_OVERFLOW
   | typeof TRAFFIC_BET_ERROR__NO_FEE_TO_COLLECT
@@ -93,6 +96,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [TRAFFIC_BET_ERROR__INVALID_CAMERA]: `Camera id must be 1 to 32 bytes`,
     [TRAFFIC_BET_ERROR__INVALID_CHALLENGE_WINDOW]: `Challenge window must be between 0 and 86400 seconds`,
     [TRAFFIC_BET_ERROR__INVALID_COUNTRY]: `Country must be a two-letter uppercase ISO code`,
+    [TRAFFIC_BET_ERROR__INVALID_RANGE]: `Range must satisfy range_lo <= range_hi`,
     [TRAFFIC_BET_ERROR__INVALID_SCHEDULE]: `Schedule must satisfy now < bets close < window end < settle deadline`,
     [TRAFFIC_BET_ERROR__MATH_OVERFLOW]: `Arithmetic overflow`,
     [TRAFFIC_BET_ERROR__NO_FEE_TO_COLLECT]: `No fee to collect`,

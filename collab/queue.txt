@@ -2,3 +2,7 @@
 W2
 R1
 Y1 gpt-6.2-sol medium
+D1 gpt-reserve medium
+U1 gpt-6.2-sol medium
+LV1 gpt-6.2-sol high
+M3A gpt-6.2-sol medium

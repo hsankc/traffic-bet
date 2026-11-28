@@ -26,20 +26,20 @@ export const previewCameras = cameraExamples.map(({ country, ...camera }, index)
 }));
 
 const fixture: Round = {
-  discriminator: empty, bump: 0, id: 24n, camera: keys[0], host: keys[0], line: 10,
+  discriminator: empty, bump: 0, id: 24n, camera: keys[0], host: keys[0], rangeLo: 10, rangeHi: 12,
   clipHash: empty, evidenceHash: empty, createdAt: start, betsCloseAt: start + 45n,
   windowEndAt: start + 66n, settleDeadline: start + 126n, settledAt: 0n,
   count: 0, status: RoundStatus.Open, winningSide: none(), bettors: 19,
-  poolUnder: 720_000_000n, poolOver: 1_280_000_000n, fee: 0n, feeCollected: false,
+  poolUnder: 720_000_000n, poolRange: 1_050_000_000n, poolOver: 1_280_000_000n, fee: 0n, feeCollected: false,
 };
 const finished: Round = {
-  ...fixture, id: 23n, camera: keys[1], line: 12, createdAt: start - 240n, betsCloseAt: start - 210n,
+  ...fixture, id: 23n, camera: keys[1], rangeLo: 5, rangeHi: 7, createdAt: start - 240n, betsCloseAt: start - 210n,
   windowEndAt: start - 203n, settledAt: start - 200n, settleDeadline: start - 143n,
-  status: RoundStatus.Settled, count: 6, winningSide: some(Side.Over), fee: 50_000_000n,
+  status: RoundStatus.Settled, count: 6, winningSide: some(Side.Range), fee: 50_000_000n,
 };
 
 const fixtures: Round[] = [fixture, finished, {
-  ...finished, id: 22n, camera: keys[2], host: keys[1], line: 3, count: 0,
+  ...finished, id: 22n, camera: keys[2], host: keys[1], rangeLo: 2, rangeHi: 4, count: 0,
   status: RoundStatus.Void, winningSide: none(), settledAt: 0n, fee: 0n,
 }];
 

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import useSWR from 'swr';
 import { bytesToHex, recount, RoundStatus, sha256Hex, type Evidence, type Round } from '../../client/src/index';
+import { streamCommitment, trafficStreams, type TrafficStream } from '../../client/src/live-video';
 import { preview } from './config';
 import { useCamera, useCameras } from './chain';
 import { cameraCountry, isNearby, viewerCountry } from './geo';
@@ -75,6 +76,7 @@ async function fetchAsset(url: string) {
 }
 
 const staticOptions = { revalidateOnFocus: false, shouldRetryOnError: false };
+const streamByName = new Map(trafficStreams.map(stream => [stream.name, stream]));
 
 export function useClipCatalog(enabled = true) {
   return useSWR(enabled ? asset('clips/clips.json') : null, async url =>
@@ -103,7 +105,8 @@ export function useCameraDirectory() {
   const rows = (cameras.data ?? []).map(({ publicKey, data }) => {
     const clip = byName.get(data.name);
     const live = liveByName.get(data.name);
-    return { publicKey, data, clip, live, hidden: isNearby(cameraCountry(data.country)) || isNearby(clip?.country ?? live?.country) };
+    const stream = streamByName.get(data.name);
+    return { publicKey, data, clip, live, stream, hidden: isNearby(cameraCountry(data.country)) || isNearby(clip?.country ?? live?.country ?? stream?.country) };
   });
   return { rows, isLoading: cameras.isLoading, cameraError: cameras.error, catalogError: catalog.error ?? liveCameras.error };
 }
@@ -114,6 +117,7 @@ export function useRoundFeed(round: Round) {
   const liveCameras = useLiveCameras();
   const catalogReady = Boolean(catalog.data && liveCameras.data);
   const liveCam = liveCameras.data?.find(cam => cam.name === camera.data?.name);
+  const stream = camera.data && streamByName.get(camera.data.name);
   const commitment = bytesToHex(round.clipHash);
   const catalogClip = catalog.data?.find(clip => preview
     ? clip.name === camera.data?.name
@@ -121,18 +125,26 @@ export function useRoundFeed(round: Round) {
   // Live rounds have no clip until the oracle has counted and archived it.
   const clip = liveCam ? (round.status === RoundStatus.Settled ? liveClip(liveCam, round.id) : undefined) : catalogClip;
   const country = camera.data ? cameraCountry(camera.data.country) : undefined;
-  const hidden = isNearby(country) || isNearby(clip?.country ?? liveCam?.country);
+  const hidden = isNearby(country) || isNearby(clip?.country ?? liveCam?.country ?? stream?.country);
   const checking = Boolean(viewerCountry && (!camera.data || !catalogReady));
   const locationLoading = camera.isLoading || catalog.isLoading || liveCameras.isLoading;
   return {
-    clip: hidden || checking ? undefined : clip, liveCam: hidden || checking ? undefined : liveCam, country, hidden, checking, catalogReady,
+    clip: hidden || checking ? undefined : clip, liveCam: hidden || checking ? undefined : liveCam,
+    stream: hidden || checking ? undefined : stream || undefined, country, hidden, checking, catalogReady,
     name: hidden || checking ? undefined : camera.data?.name, error: camera.error ?? catalog.error ?? liveCameras.error, locationLoading,
   };
 }
 
-export function useEvidence(clip: Clip | undefined, enabled: boolean) {
-  const { data: bytes, error } = useSWR(clip && enabled ? clip.evidenceUrl ?? asset(`evidence/${encodeURIComponent(clip.id)}.json`) : null,
-    async url => (await fetchAsset(url)).arrayBuffer(),
+export function useEvidence(clip: Clip | undefined, enabled: boolean, streamRound?: bigint) {
+  const streamPath = streamRound === undefined ? undefined : `live/${streamRound}.json`;
+  const url = streamPath ? `${EVIDENCE_BASE}${streamPath}` : clip?.evidenceUrl ?? (clip && asset(`evidence/${encodeURIComponent(clip.id)}.json`));
+  const { data: bytes, error } = useSWR(enabled ? url : null, async url => {
+    if (streamPath) {
+      const local = await fetch(asset(`evidence/${streamPath}`));
+      if (local.ok && local.headers.get('content-type')?.includes('json')) return local.arrayBuffer();
+    }
+    return (await fetchAsset(url)).arrayBuffer();
+  },
     { ...staticOptions, refreshInterval: current => current ? 0 : 2000 });
   const parsed = useMemo(() => {
     if (!bytes) return {};
@@ -157,10 +169,12 @@ export function useClipHash(clip: Clip | undefined) {
   }, staticOptions);
 }
 
-/** Live rounds commit to the source and the bet cut-off: sha256("tfl:<camera id>:<bets close, unix seconds>"). */
-export function useSourceCommitment(cam: LiveCamera | undefined, round: Round) {
-  return useSWR(cam ? ['source-commit', cam.id, round.betsCloseAt.toString()] as const : null,
-    ([, id, closeAt]) => sha256Hex(new TextEncoder().encode(`tfl:${id}:${closeAt}`)), staticOptions);
+/** Live rounds commit to the source and the bet cut-off in Unix seconds. */
+export function useSourceCommitment(cam: LiveCamera | undefined, round: Round, stream?: TrafficStream) {
+  const id = stream?.id ?? cam?.id;
+  return useSWR(id ? ['source-commit', id, round.betsCloseAt.toString(), Boolean(stream)] as const : null,
+    ([, id, closeAt, hls]) => hls ? streamCommitment(id, closeAt)
+      : sha256Hex(new TextEncoder().encode(`tfl:${id}:${closeAt}`)), staticOptions);
 }
 
 export function useEvidenceHash(bytes: ArrayBuffer | undefined) {
