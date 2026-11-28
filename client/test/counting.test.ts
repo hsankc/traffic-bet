@@ -45,6 +45,15 @@ test('a track crossing a vertical line counts once', () => {
   assert.deepEqual(result.crossings, [{ t: 2, trackId: 1, x: 48, y: 30 }]);
 });
 
+test('a bottom-centre crossing counts while the box centre stays above the segment', () => {
+  const frames = [37, 43, 48].map((y, t) => at(t, [26, y - 5, 8, 10, 1]));
+  const params: CountParams = { ...horizontal, line: [0.2, 0.5, 0.8, 0.5] };
+
+  assert.equal(trackAndCount(frames, frameSize, params).count, 0);
+  const result = trackAndCount(frames, frameSize, { ...params, anchor: 'bottom' });
+  assert.deepEqual(result.crossings, [{ t: 2, trackId: 1, x: 30, y: 53 }]);
+});
+
 test('a flickering track crossing before minHits does not count', () => {
   const frames = [at(0, boxAt(30, 45)), at(1, boxAt(30, 52)), at(2)];
   const result = trackAndCount(frames, frameSize, horizontal);

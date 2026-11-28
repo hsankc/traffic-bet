@@ -10,6 +10,7 @@
     "bots": "tsx src/bots.ts",
     "live": "tsx src/live.ts",
     "live:video": "tsx src/live-video.ts",
+    "eval:count": "tsx src/eval-count.ts",
     "replay:show": "tsx src/replay-show.ts"
   },
   "dependencies": {

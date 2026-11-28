@@ -15,7 +15,7 @@ case "${1:-}" in
   stop) stop; echo "show stopped" ;;
   live)
     stop
-    (CLUSTER=devnet nohup npm -w oracle run live:video -- --publish --tunnel ssh > "$LOGS/oracle.log" 2>&1 &)
+    (CLUSTER=devnet YOLOX_MODEL=${YOLOX_MODEL:-tiny} VIDEO_FPS=${VIDEO_FPS:-10} nohup npm -w oracle run live:video -- --publish --tunnel ssh > "$LOGS/oracle.log" 2>&1 &)
     sleep 3
     (CLUSTER=devnet nohup npm -w oracle run bots -- --count 2 > "$LOGS/bots.log" 2>&1 &)
     echo "live show started (log $LOGS/oracle.log)" ;;

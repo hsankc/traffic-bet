@@ -2,18 +2,21 @@ import { spawn } from 'node:child_process';
 import ffmpegPath from 'ffmpeg-static';
 import type { Frame } from './frames.ts';
 
-export const VIDEO_FPS = 3;
+// Frames per second sampled for counting. 3 fits YOLOX-S on this CPU; YOLOX_MODEL=nano/tiny allow 10.
+export const VIDEO_FPS = Number(process.env.VIDEO_FPS ?? 3);
 
 /** PPM supplies the decoded dimensions without a second connection to the camera. */
-export async function* videoFrames(input: string, live: boolean, duration = 60): AsyncGenerator<Frame> {
+export async function* videoFrames(
+  input: string, live: boolean, duration = 60, { fps = VIDEO_FPS, loop = true } = {},
+): AsyncGenerator<Frame> {
   if (!ffmpegPath) throw new Error('ffmpeg-static has no binary for this platform');
   const inputOptions = live
     ? ['-rw_timeout', '10000000', '-live_start_index', '-1', '-readrate', '1']
-    : ['-stream_loop', '-1'];
+    : loop ? ['-stream_loop', '-1'] : [];
   const ffmpeg = spawn(ffmpegPath, [
     '-hide_banner', '-loglevel', 'error', '-nostdin', '-threads', '1', ...inputOptions,
     '-i', input, '-map', '0:v:0', '-an', '-filter_threads', '1',
-    '-vf', `fps=${VIDEO_FPS},scale='min(640,iw)':-1`,
+    '-vf', `fps=${fps},scale='min(640,iw)':-1`,
     ...(!live ? ['-t', String(duration)] : []),
     '-c:v', 'ppm', '-threads:v', '1', '-f', 'image2pipe', 'pipe:1',
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -48,7 +51,7 @@ export async function* videoFrames(input: string, live: boolean, duration = 60):
         buffer = buffer.subarray(frameBytes);
         frameBytes = 0;
         watchdog?.refresh();
-        const t = live ? Date.now() / 1000 : index / VIDEO_FPS;
+        const t = live ? Date.now() / 1000 : index / fps;
         index++;
         yield { t, width, height, data };
         if (!buffer.length) break;

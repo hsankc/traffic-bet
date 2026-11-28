@@ -32,10 +32,12 @@ export interface CountParams {
   mergeDist: number;
   /**
    * Optional counting segment [x1, y1, x2, y2] as fractions of the frame. When
-   * set it replaces axis/pos: a vehicle counts when its centre moves across
+   * set it replaces axis/pos: a vehicle counts when its anchor moves across
    * this segment (an angled line laid across the lanes).
    */
   line?: [number, number, number, number];
+  /** Point used for crossing, defaulting to the box centre. Matching uses centres. */
+  anchor?: 'center' | 'bottom';
 }
 
 export interface Crossing {
@@ -77,6 +79,7 @@ interface Track {
   id: number;
   cx: number;
   cy: number;
+  anchorY: number;
   missed: number;
   hits: number;
   counted: boolean;
@@ -91,6 +94,7 @@ export function trackAndCount(
   const diagonal = Math.hypot(width, height);
   const maxDist = params.maxStep * diagonal;
   const mergeDist = params.mergeDist * diagonal;
+  const anchorOffset = params.anchor === 'bottom' ? 1 : 0.5;
   const segment = params.line
     ? { ax: params.line[0] * width, ay: params.line[1] * height, bx: params.line[2] * width, by: params.line[3] * height }
     : undefined;
@@ -124,7 +128,7 @@ export function trackAndCount(
   const trackIds: number[][] = [];
 
   for (const frame of frames) {
-    const centers = frame.boxes.map(([x, y, w, h]) => [x + w / 2, y + h / 2] as const);
+    const centers = frame.boxes.map(([x, y, w, h]) => [x + w / 2, y + h / 2, y + h * anchorOffset] as const);
 
     // Greedy nearest matching in a fixed order: distance, then track id, then box index.
     const pairs: { d: number; ti: number; bi: number }[] = [];
@@ -143,20 +147,21 @@ export function trackAndCount(
       trackUsed[ti] = true;
       const track = tracks[ti];
       boxTrack[bi] = track.id;
-      const [cx, cy] = centers[bi];
+      const [cx, cy, anchorY] = centers[bi];
       track.hits += 1;
-      const crossed = crosses(track.cx, track.cy, cx, cy);
+      const crossed = crosses(track.cx, track.anchorY, cx, anchorY);
       if (crossed && !track.counted && track.hits >= params.minHits) {
         track.counted = true;
         // A vehicle split into two blobs crosses twice at nearly the same place and time.
-        const along = alongOf(cx, cy);
+        const along = alongOf(cx, anchorY);
         const duplicate = crossings.some(
           (c) => frame.t - c.t <= params.mergeSecs && Math.abs(alongOf(c.x, c.y) - along) <= mergeDist,
         );
-        if (!duplicate) crossings.push({ t: frame.t, trackId: track.id, x: cx, y: cy });
+        if (!duplicate) crossings.push({ t: frame.t, trackId: track.id, x: cx, y: anchorY });
       }
       track.cx = cx;
       track.cy = cy;
+      track.anchorY = anchorY;
       track.missed = 0;
     }
 
@@ -165,11 +170,11 @@ export function trackAndCount(
     });
     tracks = tracks.filter((track) => track.missed <= params.maxMissed);
 
-    centers.forEach(([cx, cy], bi) => {
+    centers.forEach(([cx, cy, anchorY], bi) => {
       if (boxTrack[bi] === 0) {
         const id = nextId++;
         boxTrack[bi] = id;
-        tracks.push({ id, cx, cy, missed: 0, hits: 1, counted: false });
+        tracks.push({ id, cx, cy, anchorY, missed: 0, hits: 1, counted: false });
       }
     });
     trackIds.push(boxTrack);

@@ -47,7 +47,8 @@ const round3 = (value: number) => Math.round(value * 1000) / 1000;
 // Live tracking is loose: cars are in a small ROI for only a few samples, and a crossing still needs
 // two positions on opposite sides of the counting line.
 const paramsFor = ({ axis, pos, line }: StreamZone) => ({
-  ...DEFAULT_PARAMS, maxStep: 0.25, maxMissed: 4, minHits: 1, axis, pos, ...(line ? { line } : {}),
+  // maxStep is a per-sample jump: 0.25 of the diagonal at 3 fps, scaled for other frame rates.
+  ...DEFAULT_PARAMS, maxStep: 0.25 * 3 / VIDEO_FPS, maxMissed: 4, minHits: 1, axis, pos, ...(line ? { line } : {}),
 });
 
 /** Detection area: the counting segment's bounding box +- 0.25 (below the timestamp banner), else the zone ROI. */

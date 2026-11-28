@@ -137,3 +137,9 @@ Open problems: Demo video link remains TODO; use the TfL live round when availab
 - Files: README.tr.md, collab/HANDOFF.md.
 - Review: open README.tr.md in a Markdown preview. No commands to run.
 - Open problems: none.
+
+## CT1 - Offline vehicle counting evaluation
+- Files: oracle/src/eval-count.ts, oracle/package.json, oracle/src/live-video-frames.ts, oracle/src/detect-yolox.ts, client/src/counting.ts, client/test/counting.test.ts, eval/report.md.
+- Run: `npm -w oracle run eval:count -- --sweep` from the repo root for all 36 settings. For one clip, use `npm -w oracle run eval:count -- --clip "la-us61-goodwood-1.ts" --fps 3 --upscale 2 --min-score 0.35 --anchor bottom`.
+- Verify: `npm -w client test` passes all 12 tests. Oracle TypeScript check passes.
+- Open: Supply human totals in eval/truth.json to measure count accuracy. Human crossing timestamps and live delivery measurements are needed to check the one-second target. The sweep measures the YOLOX path.
