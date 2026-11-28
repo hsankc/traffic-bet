@@ -243,7 +243,7 @@ export function LiveGame() {
         country: spot ? `${spot.country} · ${localTime(spot.tz)}` : '',
         attribution: clip ? `DEMO · ${t('live.recordedClip')} · ${clip.attribution}` : stream?.attribution,
       }}
-      badge={clip ? 'Demo' : undefined}
+      badge={clip ? (phase.phase === 'betting' ? t('live.previewBadge') : 'Demo') : undefined}
       round={gameRound}
       feeBps={data.config.feeBps}
       bets={bets.data ?? []}
@@ -253,7 +253,7 @@ export function LiveGame() {
       betLabel={betLabel}
       onBet={(o, s) => void onBet(o, s)}
     >
-      {clip && !hidden ? <Replay clip={clip} overlay={evidence.data} startsAt={Number(round.betsCloseAt)} endsAt={Number(round.windowEndAt)} />
+      {clip && !hidden ? <Replay clip={clip} overlay={evidence.data} startsAt={Number(round.betsCloseAt)} endsAt={Number(round.windowEndAt)} preview />
         : stream && !hidden ? <LivePlayer camera={stream} bare /> : <div className="poster">{hidden ? t('live.feedHidden') : t('live.feedUnavailable')}</div>}
       {transition && place && (
         <WorldTransition

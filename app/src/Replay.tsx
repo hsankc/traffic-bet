@@ -16,8 +16,10 @@ function nearestFrame(frames: { t: number }[], time: number) {
   return time - frames[low - 1].t <= frames[low].t - time ? low - 1 : low;
 }
 
-export function Replay({ clip, overlay, startsAt, endsAt, loop, children }: {
-  clip: Clip; overlay?: OverlayData; startsAt?: number; endsAt?: number; loop?: boolean; children?: ReactNode;
+export function Replay({ clip, overlay, startsAt, endsAt, loop, preview, children }: {
+  clip: Clip; overlay?: OverlayData; startsAt?: number; endsAt?: number; loop?: boolean;
+  /** Before startsAt, loop the clip without detections instead of holding the first frame. */
+  preview?: boolean; children?: ReactNode;
 }) {
   const t = useT();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -35,21 +37,30 @@ const segment = line?.join(',');
     if (!ctx) return;
     let frame = 0;
     let lastFrame = -1;
+    let lastPreview = false;
     const paint = () => {
+      const previewing = Boolean(preview) && startsAt !== undefined && nowSeconds() < startsAt;
       if (startsAt !== undefined && Number.isFinite(video.duration)) {
         const elapsed = nowSeconds() - startsAt;
         const at = Math.min(video.duration, Math.max(0, elapsed));
-        // Hold the first frame until the start, then play in step with the clock.
-        if (elapsed < 0 && !video.paused) video.pause();
-        if (elapsed >= 0 && video.paused && at < video.duration) void video.play().catch(() => undefined);
-        if (Math.abs(video.currentTime - at) > 0.25 && !video.seeking) video.currentTime = at;
-        if (endsAt !== undefined && nowSeconds() >= endsAt && at >= video.duration) video.pause();
+        if (previewing) {
+          // Betting is open: loop the clip as a preview, with no detections or count.
+          if (video.paused || video.ended) void video.play().catch(() => undefined);
+          if (video.currentTime >= video.duration - 0.08 && !video.seeking) video.currentTime = 0;
+        } else {
+          // Hold the first frame until the start (or restart after the preview), then play in step with the clock.
+          if (elapsed < 0 && !video.paused) video.pause();
+          if (elapsed >= 0 && video.paused && at < video.duration) void video.play().catch(() => undefined);
+          if (Math.abs(video.currentTime - at) > 0.25 && !video.seeking) video.currentTime = at;
+          if (endsAt !== undefined && nowSeconds() >= endsAt && at >= video.duration) video.pause();
+        }
       }
       const time = video.currentTime;
       const frames = overlay?.evidence.frames ?? [];
       const index = nearestFrame(frames, time);
-      if (index !== lastFrame) {
+      if (index !== lastFrame || previewing !== lastPreview) {
         lastFrame = index;
+        lastPreview = previewing;
         ctx.clearRect(0, 0, width, height);
         ctx.lineWidth = Math.max(2, width / 400);
         ctx.strokeStyle = '#F5C518';
@@ -64,7 +75,7 @@ const segment = line?.join(',');
         }
         ctx.stroke();
         ctx.setLineDash([]);
-        frames[index]?.boxes.forEach(([x, y, w, h]) => {
+        if (!previewing) frames[index]?.boxes.forEach(([x, y, w, h]) => {
           ctx.strokeStyle = 'rgba(11, 13, 16, .85)';
           ctx.lineWidth = Math.max(3, width / 260);
           ctx.strokeRect(x, y, w, h);
@@ -82,7 +93,7 @@ const segment = line?.join(',');
     };
     frame = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(frame);
-  }, [overlay, startsAt, endsAt, axis, pos, segment, width, height]);
+  }, [overlay, startsAt, endsAt, preview, axis, pos, segment, width, height]);
 
   return (
     <div className="replay">
