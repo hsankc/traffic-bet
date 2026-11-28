@@ -269,7 +269,7 @@ async function runShow(candidates: Candidate[]) {
 
 const candidates = [
   ...loadWorldClips().map(clip => ({ clip, legacy: false })),
-  ...loadLegacyClips().map(clip => ({ clip, legacy: true })),
+  ...(process.argv.includes("--legacy") ? loadLegacyClips().map(clip => ({ clip, legacy: true })) : []),
 ];
 if (process.argv.includes('--dry')) await dryRun(candidates);
 else await runShow(candidates);

@@ -20,6 +20,8 @@ const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf
 const meta = JSON.parse(readFileSync(metaFile, 'utf8')) as {
   id: string; file: string; title: string; city: string; country: string; lat: number; lon: number; tz: string; place: string;
   duration: number; license: string; artist: string; source: string;
+  /** Counting segment [x1, y1, x2, y2] (fractions) laid across the road, edge to edge, square to the traffic. */
+  line?: [number, number, number, number];
 }[];
 const catalogUrl = new URL('clips/world.json', PUBLIC_DIR);
 let catalog: Record<string, unknown>[] = [];
@@ -42,7 +44,8 @@ for (const clip of meta) {
   const base = { ...DEFAULT_PARAMS, maxStep: 0.12, maxMissed: 3, minHits: 2 };
   // Try straight lines across the frame; keep the one with the most crossings (capped), nearest the middle on ties.
   let best: { axis: 'x' | 'y'; pos: number; count: number } | undefined;
-  for (const axis of ['y', 'x'] as const) {
+  if (clip.line) best = { axis: 'y', pos: clip.line[1], count: 0 };
+  for (const axis of clip.line ? [] : ['y', 'x'] as const) {
     for (let pos = 0.25; pos <= 0.751; pos += 0.05) {
       const count = trackAndCount(detected, frameSize, { ...base, axis, pos }).count;
       const better = !best || (count <= MAX_COUNT && (best.count > MAX_COUNT || count > best.count
@@ -50,7 +53,7 @@ for (const clip of meta) {
       if (better) best = { axis, pos: Math.round(pos * 100) / 100, count };
     }
   }
-  const params = { ...base, axis: best!.axis, pos: best!.pos };
+  const params = { ...base, axis: best!.axis, pos: best!.pos, ...(clip.line ? { line: clip.line } : {}) };
   const { crossings, count } = trackAndCount(detected, frameSize, params);
   const clipSha256 = await sha256Hex(bytes);
   const evidence: Evidence & { source: object } = {
@@ -63,7 +66,7 @@ for (const clip of meta) {
   const entry = {
     id: `world-${clip.id}`, file: clip.file, name: `world-${clip.id}`, title: `${clip.place}, ${clip.city}`, city: clip.city, country: clip.country,
     lat: clip.lat, lon: clip.lon, tz: clip.tz, width: probe.width, height: probe.height, duration: clip.duration,
-    count: { axis: best!.axis, pos: best!.pos, roi: ROI }, expected: count, sha256: clipSha256, evidenceSha256: await sha256Hex(evidenceBytes),
+    count: { axis: best!.axis, pos: best!.pos, roi: ROI, ...(clip.line ? { line: clip.line } : {}) }, expected: count, sha256: clipSha256, evidenceSha256: await sha256Hex(evidenceBytes),
     license: clip.license, artist: clip.artist, source: clip.source, attribution: `${clip.artist || 'Wikimedia Commons'} · ${clip.license} · Wikimedia Commons`,
   };
   catalog = [...catalog.filter(c => c.id !== entry.id), entry];

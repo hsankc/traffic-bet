@@ -1,20 +1,5 @@
 [
  {
-  "id": "chiang-mai",
-  "title": "A intersection with traffic in Chiang Mai, Thailand.ogv",
-  "file": "world-chiang-mai.mp4",
-  "city": "Chiang Mai",
-  "country": "TH",
-  "lat": 18.79,
-  "lon": 98.99,
-  "tz": "Asia/Bangkok",
-  "place": "Intersection",
-  "duration": 14,
-  "license": "CC BY-SA 4.0",
-  "artist": "Amada44",
-  "source": "https://commons.wikimedia.org/wiki/File%3AA_intersection_with_traffic_in_Chiang_Mai%2C_Thailand.ogv"
- },
- {
   "id": "augsburg",
   "title": "Kiirtee Autobahn.ogv",
   "file": "world-augsburg.mp4",
@@ -27,7 +12,13 @@
   "duration": 15,
   "license": "CC0",
   "artist": "Sillerkiil",
-  "source": "https://commons.wikimedia.org/wiki/File%3AKiirtee_Autobahn.ogv"
+  "source": "https://commons.wikimedia.org/wiki/File%3AKiirtee_Autobahn.ogv",
+  "line": [
+   0.36,
+   0.645,
+   0.86,
+   0.665
+  ]
  },
  {
   "id": "liverpool",
@@ -42,22 +33,13 @@
   "duration": 30,
   "license": "CC BY-SA 3.0",
   "artist": "Rept0n1x",
-  "source": "https://commons.wikimedia.org/wiki/File%3AM62_motorway_from_the_Greystone_Road_footbridge.ogv"
- },
- {
-  "id": "mexico-city",
-  "title": "Traffic control in Mexico City.ogv",
-  "file": "world-mexico-city.mp4",
-  "city": "Mexico City",
-  "country": "MX",
-  "lat": 19.43,
-  "lon": -99.13,
-  "tz": "America/Mexico_City",
-  "place": "Zocalo",
-  "duration": 30,
-  "license": "CC BY-SA 3.0",
-  "artist": "Uwebart",
-  "source": "https://commons.wikimedia.org/wiki/File%3ATraffic_control_in_Mexico_City.ogv"
+  "source": "https://commons.wikimedia.org/wiki/File%3AM62_motorway_from_the_Greystone_Road_footbridge.ogv",
+  "line": [
+   0.55,
+   0.62,
+   0.97,
+   0.62
+  ]
  },
  {
   "id": "qom",
@@ -72,37 +54,13 @@
   "duration": 17,
   "license": "CC BY-SA 4.0",
   "artist": "Mostafameraji",
-  "source": "https://commons.wikimedia.org/wiki/File%3ALife_in_Qom_%D8%B2%D9%86%D8%AF%DA%AF%DB%8C_%D8%AF%D8%B1_%D8%B4%D9%87%D8%B1_%D9%82%D9%85_09.ogv"
- },
- {
-  "id": "dunafoldvar",
-  "title": "Körforgalom az 52-es útnál, 2023-07-20 Dunaföldvár (2).ogv",
-  "file": "world-dunafoldvar.mp4",
-  "city": "Dunaföldvár",
-  "country": "HU",
-  "lat": 46.8,
-  "lon": 18.93,
-  "tz": "Europe/Budapest",
-  "place": "Roundabout on road 52",
-  "duration": 30,
-  "license": "CC BY-SA 4.0",
-  "artist": "Elekes Andor",
-  "source": "https://commons.wikimedia.org/wiki/File%3AK%C3%B6rforgalom_az_52-es_%C3%BAtn%C3%A1l%2C_2023-07-20_Dunaf%C3%B6ldv%C3%A1r_(2).ogv"
- },
- {
-  "id": "tomaszow",
-  "title": "Natężenie ruchu na Rondzie Tomaszowskich Olimpijczyków przy Osiedlach Hubala I i II w godzinach popołudniowych w dzień powszedni. Tomaszów Mazowiecki, marzec 2020.ogv",
-  "file": "world-tomaszow.mp4",
-  "city": "Tomaszów Mazowiecki",
-  "country": "PL",
-  "lat": 51.47,
-  "lon": 19.97,
-  "tz": "Europe/Warsaw",
-  "place": "Roundabout",
-  "duration": 13,
-  "license": "Public domain",
-  "artist": "Warszawska róg Szerokiej w Tomaszowie Mazowieckim, w wojewód",
-  "source": "https://commons.wikimedia.org/wiki/File%3ANat%C4%99%C5%BCenie_ruchu_na_Rondzie_Tomaszowskich_Olimpijczyk%C3%B3w_przy_Osiedlach_Hubala_I_i_II_w_godzinach_popo%C5%82udniowych_w_dzie%C5%84_powszedni._Tomasz%C3%B3w_Mazowiecki%2C_marzec_2020.ogv"
+  "source": "https://commons.wikimedia.org/wiki/File%3ALife_in_Qom_%D8%B2%D9%86%D8%AF%DA%AF%DB%8C_%D8%AF%D8%B1_%D8%B4%D9%87%D8%B1_%D9%82%D9%85_09.ogv",
+  "line": [
+   0.01,
+   0.39,
+   0.565,
+   0.45
+  ]
  },
  {
   "id": "sofia",
@@ -117,51 +75,12 @@
   "duration": 30,
   "license": "CC BY-SA 3.0",
   "artist": "Bin im Garten",
-  "source": "https://commons.wikimedia.org/wiki/File%3AMacedonia_square_in_Sofia_Video_2012_PD_Alles_7_min.ogv"
- },
- {
-  "id": "hastings",
-  "title": "Marco Arment - Timelapse over Hastings on Hudson (by).ogv",
-  "file": "world-hastings.mp4",
-  "city": "Hastings-on-Hudson",
-  "country": "US",
-  "lat": 40.99,
-  "lon": -73.88,
-  "tz": "America/New_York",
-  "place": "Street",
-  "duration": 28,
-  "license": "CC BY 2.0",
-  "artist": "Marco Arment from New York, NY, USA",
-  "source": "https://commons.wikimedia.org/wiki/File%3AMarco_Arment_-_Timelapse_over_Hastings_on_Hudson_(by).ogv"
- },
- {
-  "id": "london",
-  "title": "London roundabout.ogg",
-  "file": "world-london.mp4",
-  "city": "London",
-  "country": "GB",
-  "lat": 51.5,
-  "lon": -0.09,
-  "tz": "Europe/London",
-  "place": "Roundabout",
-  "duration": 15,
-  "license": "CC BY-SA 4.0",
-  "artist": "Vcohen",
-  "source": "https://commons.wikimedia.org/wiki/File%3ALondon_roundabout.ogg"
- },
- {
-  "id": "kassel",
-  "title": "1 hour Wilhelmshoeher Allee.ogv",
-  "file": "world-kassel.mp4",
-  "city": "Kassel",
-  "country": "DE",
-  "lat": 51.32,
-  "lon": 9.49,
-  "tz": "Europe/Berlin",
-  "place": "Wilhelmshöher Allee",
-  "duration": 30,
-  "license": "Public domain",
-  "artist": "Arne Groh",
-  "source": "https://commons.wikimedia.org/wiki/File%3A1_hour_Wilhelmshoeher_Allee.ogv"
+  "source": "https://commons.wikimedia.org/wiki/File%3AMacedonia_square_in_Sofia_Video_2012_PD_Alles_7_min.ogv",
+  "line": [
+   0.31,
+   0.73,
+   0.63,
+   0.62
+  ]
  }
 ]
