@@ -257,6 +257,7 @@ export function LiveGame() {
         : stream && !hidden ? <LivePlayer camera={stream} bare /> : <div className="poster">{hidden ? t('live.feedHidden') : t('live.feedUnavailable')}</div>}
       {transition && place && (
         <WorldTransition
+          key={transition.to.id}
           from={transition.from}
           to={transition.to}
           onDone={() => setTransition(undefined)}

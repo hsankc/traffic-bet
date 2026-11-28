@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { WORLD_DOTS } from './worldDots';
 import './world-map.css';
@@ -35,18 +35,14 @@ const view = (x: number, y: number, zoom: number) =>
   `translate(${W / 2}px, ${H / 2}px) scale(${zoom}) translate(${-x}px, ${-y}px)`;
 
 export function WorldTransition({ from, to, onDone }: WorldTransitionProps) {
-  const done = useRef(false);
-  const finish = useCallback(() => {
-    if (done.current) return;
-    done.current = true;
-    onDone();
-  }, [onDone]);
-
+  // The parent re-renders often with a new onDone; keep the timer independent of it.
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
   useEffect(() => {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const timer = window.setTimeout(finish, reduced ? 0 : TOTAL_MS);
+    const timer = window.setTimeout(() => onDoneRef.current(), reduced ? 0 : TOTAL_MS);
     return () => window.clearTimeout(timer);
-  }, [finish]);
+  }, []);
 
   const end = project(to);
   // Start from the previous camera if known (nearest wrap), else the whole world.
