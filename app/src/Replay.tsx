@@ -54,6 +54,14 @@ const segment = line?.join(',');
           if (pre) {
             if (pre.style.visibility !== 'visible') pre.style.visibility = 'visible';
             if (pre.paused) void pre.play().catch(() => undefined);
+            // Phase-lock the loop to the clock so its last pass ends exactly at bets close:
+            // the counted clip then continues from the very next frame.
+            const span = pre.duration;
+            if (Number.isFinite(span) && span > 0.5 && !pre.seeking) {
+              const target = span - ((startsAt - nowSeconds()) % span);
+              const drift = Math.abs(pre.currentTime - target);
+              if (Math.min(drift, span - drift) > 0.3) pre.currentTime = target % span;
+            }
           }
         } else {
           if (pre && pre.style.visibility !== 'hidden') {
