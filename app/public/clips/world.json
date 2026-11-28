@@ -1,116 +1,5 @@
 [
   {
-    "id": "world-augsburg",
-    "file": "world-augsburg.mp4",
-    "name": "world-augsburg",
-    "title": "Autobahn, Augsburg",
-    "city": "Augsburg",
-    "country": "DE",
-    "lat": 48.42,
-    "lon": 10.87,
-    "tz": "Europe/Berlin",
-    "width": 854,
-    "height": 480,
-    "duration": 15,
-    "count": {
-      "axis": "y",
-      "pos": 0.645,
-      "roi": [
-        0,
-        0.04,
-        1,
-        1
-      ],
-      "line": [
-        0.36,
-        0.645,
-        0.86,
-        0.665
-      ]
-    },
-    "expected": 17,
-    "sha256": "ad42a268071b614c019073a75a5681e889f2173a2b6e22814010c49036039456",
-    "evidenceSha256": "b2e5274b193f49812714e1e6fde79b7bd76191b8537eb48627960d7c5d35e08e",
-    "license": "CC0",
-    "artist": "Sillerkiil",
-    "source": "https://commons.wikimedia.org/wiki/File%3AKiirtee_Autobahn.ogv",
-    "attribution": "Sillerkiil · CC0 · Wikimedia Commons"
-  },
-  {
-    "id": "world-liverpool",
-    "file": "world-liverpool.mp4",
-    "name": "world-liverpool",
-    "title": "M62 motorway, Liverpool",
-    "city": "Liverpool",
-    "country": "GB",
-    "lat": 53.41,
-    "lon": -2.9,
-    "tz": "Europe/London",
-    "width": 854,
-    "height": 480,
-    "duration": 30,
-    "count": {
-      "axis": "y",
-      "pos": 0.62,
-      "roi": [
-        0,
-        0.04,
-        1,
-        1
-      ],
-      "line": [
-        0.55,
-        0.62,
-        0.97,
-        0.62
-      ]
-    },
-    "expected": 13,
-    "sha256": "c24f4f35ab6a6dd615a2a50e282c8714e021ee4a1c9adbd1214bd7e7965f0359",
-    "evidenceSha256": "51f112c0d1955760574d6e1fd5485165209eb62df8743cec9396d9370d5f675e",
-    "license": "CC BY-SA 3.0",
-    "artist": "Rept0n1x",
-    "source": "https://commons.wikimedia.org/wiki/File%3AM62_motorway_from_the_Greystone_Road_footbridge.ogv",
-    "attribution": "Rept0n1x · CC BY-SA 3.0 · Wikimedia Commons"
-  },
-  {
-    "id": "world-qom",
-    "file": "world-qom.mp4",
-    "name": "world-qom",
-    "title": "City street, Qom",
-    "city": "Qom",
-    "country": "IR",
-    "lat": 34.64,
-    "lon": 50.88,
-    "tz": "Asia/Tehran",
-    "width": 854,
-    "height": 480,
-    "duration": 17,
-    "count": {
-      "axis": "y",
-      "pos": 0.39,
-      "roi": [
-        0,
-        0.04,
-        1,
-        1
-      ],
-      "line": [
-        0.01,
-        0.39,
-        0.565,
-        0.45
-      ]
-    },
-    "expected": 14,
-    "sha256": "f65afe9f9ccdc815e6bee26615c51146238bd9eb4f404bc9094b2ce3bd8239e3",
-    "evidenceSha256": "07f22e5424d999252358a2df8b333d3a308f5d112bec3d2484e6ad050b8c00c8",
-    "license": "CC BY-SA 4.0",
-    "artist": "Mostafameraji",
-    "source": "https://commons.wikimedia.org/wiki/File%3ALife_in_Qom_%D8%B2%D9%86%D8%AF%DA%AF%DB%8C_%D8%AF%D8%B1_%D8%B4%D9%87%D8%B1_%D9%82%D9%85_09.ogv",
-    "attribution": "Mostafameraji · CC BY-SA 4.0 · Wikimedia Commons"
-  },
-  {
     "id": "world-sofia",
     "file": "world-sofia.mp4",
     "name": "world-sofia",
@@ -145,6 +34,121 @@
     "license": "CC BY-SA 3.0",
     "artist": "Bin im Garten",
     "source": "https://commons.wikimedia.org/wiki/File%3AMacedonia_square_in_Sofia_Video_2012_PD_Alles_7_min.ogv",
-    "attribution": "Bin im Garten · CC BY-SA 3.0 · Wikimedia Commons"
+    "attribution": "Bin im Garten · CC BY-SA 3.0 · Wikimedia Commons",
+    "preview": "world-sofia-pre.mp4"
+  },
+  {
+    "id": "world-augsburg",
+    "file": "world-augsburg.mp4",
+    "name": "world-augsburg",
+    "title": "Autobahn, Augsburg",
+    "city": "Augsburg",
+    "country": "DE",
+    "lat": 48.42,
+    "lon": 10.87,
+    "tz": "Europe/Berlin",
+    "width": 854,
+    "height": 480,
+    "duration": 8,
+    "count": {
+      "axis": "y",
+      "pos": 0.645,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ],
+      "line": [
+        0.36,
+        0.645,
+        0.86,
+        0.665
+      ]
+    },
+    "expected": 10,
+    "sha256": "1a1f78f111b0b6599fa9b0b8e635c1f2e3fde70519843992a763873d71e87f16",
+    "evidenceSha256": "b61556c61b6e675bce089727b5ebcf3802798f002f19f091c15a4cb0d2e3b470",
+    "license": "CC0",
+    "artist": "Sillerkiil",
+    "source": "https://commons.wikimedia.org/wiki/File%3AKiirtee_Autobahn.ogv",
+    "attribution": "Sillerkiil · CC0 · Wikimedia Commons",
+    "preview": "world-augsburg-pre.mp4"
+  },
+  {
+    "id": "world-liverpool",
+    "file": "world-liverpool.mp4",
+    "name": "world-liverpool",
+    "title": "M62 motorway, Liverpool",
+    "city": "Liverpool",
+    "country": "GB",
+    "lat": 53.41,
+    "lon": -2.9,
+    "tz": "Europe/London",
+    "width": 854,
+    "height": 480,
+    "duration": 15,
+    "count": {
+      "axis": "y",
+      "pos": 0.62,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ],
+      "line": [
+        0.55,
+        0.62,
+        0.97,
+        0.62
+      ]
+    },
+    "expected": 6,
+    "sha256": "d265a91b8b15b35fdbf643073844d0ebc5388acc3805e6cca5c93f4bd8c94f9b",
+    "evidenceSha256": "fd1f43af26e006784cf8be8378fe2147621b691c2a3205fc0c1bcf145708598b",
+    "license": "CC BY-SA 3.0",
+    "artist": "Rept0n1x",
+    "source": "https://commons.wikimedia.org/wiki/File%3AM62_motorway_from_the_Greystone_Road_footbridge.ogv",
+    "attribution": "Rept0n1x · CC BY-SA 3.0 · Wikimedia Commons",
+    "preview": "world-liverpool-pre.mp4"
+  },
+  {
+    "id": "world-qom",
+    "file": "world-qom.mp4",
+    "name": "world-qom",
+    "title": "City street, Qom",
+    "city": "Qom",
+    "country": "IR",
+    "lat": 34.64,
+    "lon": 50.88,
+    "tz": "Asia/Tehran",
+    "width": 854,
+    "height": 480,
+    "duration": 9,
+    "count": {
+      "axis": "y",
+      "pos": 0.39,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ],
+      "line": [
+        0.01,
+        0.39,
+        0.565,
+        0.45
+      ]
+    },
+    "expected": 6,
+    "sha256": "7a6bce072ff4100508423080ffe6803759f9525ee88ed99b0d2a4f6f6306fc26",
+    "evidenceSha256": "f8edf7954c80c04e6fe2099a7797d8e1a5ea4e19358a9b64dfd1e1c175939099",
+    "license": "CC BY-SA 4.0",
+    "artist": "Mostafameraji",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALife_in_Qom_%D8%B2%D9%86%D8%AF%DA%AF%DB%8C_%D8%AF%D8%B1_%D8%B4%D9%87%D8%B1_%D9%82%D9%85_09.ogv",
+    "attribution": "Mostafameraji · CC BY-SA 4.0 · Wikimedia Commons",
+    "preview": "world-qom-pre.mp4"
   }
 ]
