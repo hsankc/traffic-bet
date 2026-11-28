@@ -514,3 +514,52 @@ fieldset:disabled .side-toggle span, fieldset:disabled .amount { opacity: .65; c
 .win-paid strong { color: #1f9d55; }
 .live-card-media > .live-video-stage { position: absolute; inset: 0; }
 .live-card-pools .range { color: var(--accent-text); }
+
+/* ---------- Motion: hover lift and glow, scroll reveal, hero glow ---------- */
+.step-card, .why-card, .cta-card, .camera-card, .live-card, .bet-row, .round-row, .gs-card {
+  transition: transform .28s cubic-bezier(.2, .8, .2, 1), box-shadow .28s ease, border-color .28s ease;
+  will-change: transform;
+}
+.step-card:hover, .why-card:hover, .cta-card:hover, .camera-card:hover, .bet-row:hover, .round-row:hover {
+  transform: translateY(-4px) scale(1.02);
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 14px 40px -8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.live-card:hover { transform: translateY(-4px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 20px 60px -12px color-mix(in srgb, var(--accent) 40%, transparent); }
+.gs-card:not(:disabled):hover { transform: translateY(-3px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent), 0 10px 30px -10px color-mix(in srgb, var(--accent) 45%, transparent); }
+.step-no { transition: letter-spacing .3s ease; }
+.step-card:hover .step-no { letter-spacing: .2em; }
+.btn, .wallet-trigger, .gs-bet { transition: transform .2s ease, box-shadow .2s ease, filter .2s ease; }
+.btn:hover, .wallet-trigger:hover, .gs-bet:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 26px -6px color-mix(in srgb, var(--accent) 60%, transparent); filter: brightness(1.06); }
+
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s cubic-bezier(.2, .8, .2, 1); }
+.reveal.in { opacity: 1; transform: none; }
+.reveal .step-card, .reveal .why-card { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s cubic-bezier(.2, .8, .2, 1), box-shadow .28s ease, border-color .28s ease; }
+.reveal.in .step-card, .reveal.in .why-card { opacity: 1; transform: none; }
+.reveal.in li:nth-child(2), .reveal.in .why-card:nth-child(2) { transition-delay: .08s; }
+.reveal.in li:nth-child(3), .reveal.in .why-card:nth-child(3) { transition-delay: .16s; }
+.reveal.in li:nth-child(4), .reveal.in .why-card:nth-child(4) { transition-delay: .24s; }
+.reveal.in .step-card:hover, .reveal.in .why-card:hover { transition-delay: 0s; transform: translateY(-4px) scale(1.02); }
+
+.hero { position: relative; }
+.hero::before { content: ''; position: absolute; z-index: -1; inset: -10% -5% auto auto; width: 60%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%); filter: blur(20px); animation: hero-glow 9s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes hero-glow { from { transform: translate(0, 0) scale(1); opacity: .7; } to { transform: translate(-8%, 6%) scale(1.15); opacity: 1; } }
+.hero h1 { background: linear-gradient(100deg, var(--ink) 0%, var(--ink) 40%, var(--accent-bright) 50%, var(--ink) 60%, var(--ink) 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: title-shine 7s ease-in-out infinite; }
+@keyframes title-shine { 0%, 60% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+
+.biz-lead { max-width: 760px; margin-top: -8px; color: var(--ink-2); }
+.biz-card { position: relative; overflow: hidden; }
+.biz-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s ease;
+  background: radial-gradient(400px circle at 0 0, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%); }
+.biz-card:hover::after { opacity: 1; }
+.biz-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text); font-weight: 800; font-size: 1.1rem; transition: transform .3s ease; }
+.biz-card:hover .biz-icon { transform: rotate(-8deg) scale(1.1); }
+.biz-example { padding: 14px 18px; border: 1px dashed color-mix(in srgb, var(--accent) 50%, transparent); border-radius: var(--radius); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .reveal .step-card, .reveal .why-card { opacity: 1; transform: none; transition: none; }
+  .hero::before, .hero h1 { animation: none; }
+  .step-card, .why-card, .cta-card, .camera-card, .live-card, .bet-row, .round-row, .gs-card, .btn { transition: none; }
+  .step-card:hover, .why-card:hover, .cta-card:hover, .camera-card:hover, .live-card:hover, .bet-row:hover, .round-row:hover, .btn:hover { transform: none; }
+}

@@ -11,7 +11,8 @@
     "live": "tsx src/live.ts",
     "live:video": "tsx src/live-video.ts",
     "eval:count": "tsx src/eval-count.ts",
-    "replay:show": "tsx src/replay-show.ts"
+    "replay:show": "tsx src/replay-show.ts",
+    "set:host-share": "tsx src/set-host-share.ts"
   },
   "dependencies": {
     "@solana-program/system": "^0.16.0",

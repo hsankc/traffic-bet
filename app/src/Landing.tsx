@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { bytesToHex } from '../../client/src/index';
 import { clipTitle } from './Cameras';
@@ -102,8 +102,24 @@ function LiveCard() {
   );
 }
 
+/** Fades sections in as they scroll into view (skipped when the user prefers reduced motion). */
+function useReveal() {
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const items = root.current?.querySelectorAll('.reveal') ?? [];
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { items.forEach((el) => el.classList.add('in')); return; }
+    const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (entry.isIntersecting) { entry.target.classList.add('in'); observer.unobserve(entry.target); }
+    }), { threshold: 0.12 });
+    items.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+  return root;
+}
+
 export function Landing() {
   const t = useT();
+  const revealRoot = useReveal();
   const { rows } = useCameraDirectory();
   const catalog = useClipCatalog();
   // Live cameras in rotation, and how many countries they span.
@@ -112,7 +128,7 @@ export function Landing() {
   const steps = [1, 2, 3, 4] as const;
   const why = [1, 2, 3, 4] as const;
   return (
-    <div className="landing">
+    <div className="landing" ref={revealRoot}>
       <section className="hero">
         <div className="hero-copy">
           <span className="pill"><i />{t('landing.eyebrow')}</span>
@@ -134,7 +150,7 @@ export function Landing() {
         </div>
       </section>
 
-      <section className="band">
+      <section className="band reveal">
         <h2 className="section-title">{t('landing.steps.title')}</h2>
         <ol className="step-grid">
           {steps.map((n) => (
@@ -147,7 +163,7 @@ export function Landing() {
         </ol>
       </section>
 
-      <section className="band">
+      <section className="band reveal">
         <h2 className="section-title">{t('landing.why.title')}</h2>
         <div className="why-grid">
           {why.map((n) => (
@@ -159,7 +175,22 @@ export function Landing() {
         </div>
       </section>
 
-      <section className="band split">
+      <section className="band reveal">
+        <h2 className="section-title">{t('landing.biz.title')}</h2>
+        <p className="biz-lead">{t('landing.biz.lead')}</p>
+        <div className="why-grid biz-grid">
+          {([1, 2, 3, 4] as const).map((n) => (
+            <div key={n} className="why-card biz-card" style={{ '--i': n } as CSSProperties}>
+              <span className="biz-icon" aria-hidden="true">{['%', '◎', '⚖', '◆'][n - 1]}</span>
+              <h3>{t(`landing.biz${n}.title`)}</h3>
+              <p>{t(`landing.biz${n}.text`)}</p>
+            </div>
+          ))}
+        </div>
+        <p className="biz-example">{t('landing.biz.example')}</p>
+      </section>
+
+      <section className="band split reveal">
         <div className="cta-card">
           <LogoMark size={40} />
           <h2>{t('landing.host.title')}</h2>

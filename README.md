@@ -79,9 +79,9 @@ An off-chain version would make the operator the bookkeeper. Crossline keeps esc
 | Role | Responsibility | Earnings |
 | --- | --- | --- |
 | Player | Stakes test SOL on Under, Range or Over and claims payouts or refunds. | Winners share the pool after the fee, in proportion to their stakes. |
-| Camera host | Registers a camera for admin approval. | 50% of the round fee (demo configuration). |
+| Camera host | Registers a camera for admin approval. | 20% of the round fee (demo configuration). |
 | Oracle | Opens rounds, counts, submits the count and evidence hash. | No fee share. |
-| Admin | Configures the program, approves cameras, can void rounds. | The treasury receives the other 50% of the fee. |
+| Admin | Configures the program, approves cameras, can void rounds. | The treasury receives the other 80% of the fee. |
 
 The demo fee is 2% of the total pool when there are both winners and losers. The setup script uses one operator wallet as admin, oracle, treasury and host of the live cameras (so that wallet cannot bet; the demo bots use their own wallets).
 

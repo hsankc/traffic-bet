@@ -79,9 +79,9 @@ Zincir dışında çalışan bir sürümde hesapları operatör tutardı. Crossl
 | Rol | Sorumluluk | Kazanç |
 | --- | --- | --- |
 | Oyuncu | Under, Range veya Over seçeneğine test SOL ile bahis yapar. Kazancını veya iadesini alır. | Ücret düşüldükten sonra kazananlar havuzu bahis tutarları oranında paylaşır. |
-| Kamera sahibi | Yönetici onayına sunmak üzere kamera kaydeder. | Tur ücretinin %50'si (demo yapılandırması). |
+| Kamera sahibi | Yönetici onayına sunmak üzere kamera kaydeder. | Tur ücretinin %20'si (demo yapılandırması). |
 | Oracle | Turları açar, araçları sayar, sayımı ve kanıt özetini gönderir. | Ücretten pay almaz. |
-| Yönetici | Programı yapılandırır, kameraları onaylar ve turları iptal edebilir. | Ücretin kalan %50'si hazineye gider. |
+| Yönetici | Programı yapılandırır, kameraları onaylar ve turları iptal edebilir. | Ücretin kalan %80'i hazineye gider. |
 
 Demo ücreti, turda hem kazanan hem kaybeden varsa toplam havuzun %2'sidir. Kurulum betiği tek bir operatör cüzdanını yönetici, oracle, hazine ve canlı kameraların sahibi olarak kullanır. Bu yüzden o cüzdan bahis yapamaz. Demo botları kendi cüzdanlarını kullanır.
 
