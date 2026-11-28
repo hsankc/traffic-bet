@@ -47,7 +47,7 @@ function useRoundBets(round: Address | undefined) {
     return accounts.map(({ account }) => decoder.decode(base64.encode(account.data[0])))
       .sort((a, b) => Number(b.placedAt - a.placedAt))
       .map((bet): GameBet => ({ owner: bet.owner, outcome: OUTCOME_OF[bet.side], amount: toSol(bet.amount) }));
-  }, { refreshInterval: 5000, dedupingInterval: 3000 });
+  }, { refreshInterval: 8000, dedupingInterval: 5000 });
 }
 
 /** Display-only live count of the open round from the oracle's SSE feed. */

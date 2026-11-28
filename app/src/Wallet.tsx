@@ -72,7 +72,7 @@ export function useBalance(owner: Address | undefined) {
   return useSWR(!preview && owner ? ['balance', owner] as const : null, async ([, key]) => {
     const { value } = await walletClient.rpc.getBalance(key, { commitment: 'confirmed' }).send();
     return Number(value) / 1e9;
-  }, { refreshInterval: 5000, dedupingInterval: 3000 });
+  }, { refreshInterval: 10000, dedupingInterval: 6000 });
 }
 
 const fmtSol = (n: number) => (n >= 100 ? n.toFixed(1) : n.toFixed(3));
