@@ -8,6 +8,7 @@ import { Host } from './Host';
 import { cluster, explorerLink, preview, programAddress } from './config';
 import type { MessageKey } from './i18n';
 import { Intro, Landing } from './Landing';
+import { Leaderboard } from './Leaderboard';
 import { Live } from './Live';
 import { LiveGame } from './LiveGame';
 import { DemoReplay } from './DemoReplay';
@@ -44,6 +45,7 @@ const nav: [string, MessageKey, MessageKey, string][] = [
   ['/live', 'nav.live', 'nav.short.live', 'M3 12h4l3-8 4 16 3-8h4'],
   ['/cameras', 'nav.cameras', 'nav.short.cameras', 'M3 7h13v10H3zM16 10l5-3v10l-5-3'],
   ['/bets', 'nav.bets', 'nav.short.bets', 'M4 5h16v14H4zM4 10h16M9 15h6'],
+  ['/leaderboard', 'nav.leaderboard', 'nav.short.leaderboard', 'M7 21h10M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3a3 3 0 0 0 3 4M18 6h3a3 3 0 0 1-3 4'],
   ['/host', 'nav.host', 'nav.short.host', 'M12 3v18M3 12h18'],
   ['/how', 'nav.how', 'nav.short.how', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5'],
 ];
@@ -83,6 +85,7 @@ function Shell() {
           <Route path="/cameras" element={<Cameras />} />
           <Route path="/host" element={<Host />} />
           <Route path="/bets" element={<Bets />} />
+          <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/rounds" element={<Rounds />} />
           <Route path="/rounds/:id" element={<Proof />} />
           <Route path="/how" element={<How />} />

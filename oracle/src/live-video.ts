@@ -24,6 +24,7 @@ import { createYoloxDetector, yoloxDetectorName } from './detect-yolox.ts';
 import type { Frame } from './frames.ts';
 import { VIDEO_FPS, videoFrames } from './live-video-frames.ts';
 import { publishFiles, readEvidenceFile, syncEvidence } from './publish.ts';
+import { loadLeaderboard, recordRound } from './leaderboard.ts';
 import { addResult, parseStats, statsPath, suggestRange as medianRange } from './stats.ts';
 import { createShowFeed } from './show-feed.ts';
 
@@ -331,7 +332,14 @@ async function runShow(streams: TrafficStream[]) {
   });
   const cameraAddress = new Map(streams.map((stream, i) => [stream.id, addresses[i]]));
   const publish = process.argv.includes('--publish');
-  if (publish) await syncEvidence();
+  if (publish) { await syncEvidence(); await loadLeaderboard(); }
+  const record = (address: Address) => {
+    if (!publish) return;
+    void (async () => {
+      const state = await retry(() => fetchMaybeRound(client.rpc, address, confirmed));
+      if (state.exists) await recordRound(client, address, state.data);
+    })().catch(error => log(`leaderboard: ${(error as Error).message.slice(0, 80)}`));
+  };
   startFeed();
   log(`live count feed on http://127.0.0.1:${PORT}/events (read-only, local only)`);
   if (publish && process.argv.includes('--tunnel')) (arg('--tunnel') === 'ssh' ? startSshTunnel : startTunnel)();
@@ -528,6 +536,7 @@ async function runShow(streams: TrafficStream[]) {
         cooldown.set(stream.id, nowSecs() + 120);
         await voidRound(round.address, `incomplete capture of ${stream.id}: ${problem}`);
         feeQueue.push({ id: round.id, round: round.address });
+        record(round.address);
         void collectDue().catch(error => log(`refunds: ${(error as Error).message.slice(0, 80)}`));
         emit({ type: 'result', id: round.id.toString(), camera: stream.id, count: -1, outcome: 'Void', t: nowSecs() });
         continue;
@@ -542,6 +551,7 @@ async function runShow(streams: TrafficStream[]) {
       emit({ type: 'result', id: round.id.toString(), camera: stream.id, count: evidence.count, outcome, t: nowSecs() });
       log(`round ${round.id} settled: ${evidence.count} vehicles -> ${outcome} (range ${lo}-${hi}), evidence ${hash.slice(0, 12)}`);
       feeQueue.push({ id: round.id, round: round.address });
+      record(round.address);
       // Winners are paid into their wallets as soon as the challenge window is over.
       setTimeout(() => void collectDue().catch(error => log(`payouts: ${(error as Error).message.slice(0, 80)}`)), (Number(config.challengeSecs) + 3) * 1000);
 

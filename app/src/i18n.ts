@@ -317,6 +317,19 @@ const en = {
   'proof.clipFile': 'Counted clip file',
   'proof.clipTime': 'Clip published by TfL',
   'proof.afterCutoff': 'Published after bets closed',
+  'nav.leaderboard': 'Leaderboard',
+  'nav.short.leaderboard': 'Top',
+  'leaderboard.title': 'Leaderboard',
+  'leaderboard.sub': 'Wallets ranked by net winnings across every settled round. Devnet test SOL.',
+  'leaderboard.empty': 'No settled rounds yet.',
+  'leaderboard.wallet': 'Wallet',
+  'leaderboard.bets': 'Bets',
+  'leaderboard.wins': 'Win rate',
+  'leaderboard.staked': 'Staked',
+  'leaderboard.net': 'Net',
+  'leaderboard.bot': 'Demo bot',
+  'leaderboard.you': 'You',
+  'leaderboard.note': 'Updated by the oracle after each round · last update {time}',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -640,6 +653,19 @@ const tr: Record<MessageKey, string> = {
   'proof.clipFile': 'Sayılan klip dosyası',
   'proof.clipTime': 'TfL klibi yayınladı',
   'proof.afterCutoff': 'Bahis kapandıktan sonra yayınlandı',
+  'nav.leaderboard': 'Liderlik',
+  'nav.short.leaderboard': 'Lider',
+  'leaderboard.title': 'Liderlik tablosu',
+  'leaderboard.sub': 'Sonuçlanan tüm turlardaki net kazanca göre cüzdanlar. Devnet test SOL.',
+  'leaderboard.empty': 'Henüz sonuçlanan tur yok.',
+  'leaderboard.wallet': 'Cüzdan',
+  'leaderboard.bets': 'Bahis',
+  'leaderboard.wins': 'Kazanma',
+  'leaderboard.staked': 'Yatırılan',
+  'leaderboard.net': 'Net',
+  'leaderboard.bot': 'Demo bot',
+  'leaderboard.you': 'Sen',
+  'leaderboard.note': 'Oracle her turdan sonra günceller · son güncelleme {time}',
 };
 
 export const dictionaries: Record<Lang, Record<MessageKey, string>> = { en, tr };
