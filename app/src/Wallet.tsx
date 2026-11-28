@@ -15,10 +15,32 @@ export class LocalizedError extends Error {
   }
 }
 
+/** A short, readable cause: program error code, RPC rate limit, or the wallet's message. */
+function errorDetail(error: unknown): string | undefined {
+  const seen = new Set<unknown>();
+  const parts: string[] = [];
+  let current: unknown = error;
+  while (current && typeof current === 'object' && !seen.has(current) && parts.length < 3) {
+    seen.add(current);
+    const { message, context } = current as { message?: string; context?: { code?: number; statusCode?: number } };
+    if (context?.statusCode === 429) return 'Devnet RPC is busy (429). Wait a few seconds and try again.';
+    if (typeof context?.code === 'number' && context.code >= 6000) parts.push(`Program error ${context.code}`);
+    else if (message) parts.push(message);
+    current = (current as { cause?: unknown }).cause;
+  }
+  return parts.length ? parts.join(' · ').slice(0, 220) : undefined;
+}
+
 export function InlineError({ error, fallback = 'wallet.error' }: { error: unknown; fallback?: MessageKey }) {
   const t = useT();
   if (!error) return null;
-  return <p className="notice" role="alert">{t(error instanceof LocalizedError ? error.messageKey : fallback)}</p>;
+  const detail = error instanceof LocalizedError ? undefined : errorDetail(error);
+  return (
+    <p className="notice" role="alert">
+      {t(error instanceof LocalizedError ? error.messageKey : fallback)}
+      {detail && <small className="error-detail">{detail}</small>}
+    </p>
+  );
 }
 
 export function ShortAddress({ value }: { value: string }) {
