@@ -1,6 +1,6 @@
 // One-time devnet setup after deploy (idempotent):
 // 1. create Config (operator = admin, oracle and treasury for the demo)
-// 2. give every demo clip and every live TfL camera a camera account hosted by its own wallet, and approve it.
+// 2. register and approve the DEMO replay, TfL and continuous-video cameras.
 // Usage: CLUSTER=devnet npm -w oracle run setup [-- --fee-bps 200 --host-share-bps 5000 --challenge 30]
 import { getUtf8Encoder, lamports } from '@solana/kit';
 import { getTransferSolInstruction } from '@solana-program/system';
@@ -14,6 +14,7 @@ import {
   getRegisterCameraInstructionAsync,
   getSetCameraStatusInstructionAsync,
 } from '@traffic-bet/client';
+import { trafficStreams } from '../../client/src/live-video.ts';
 import { clientFor, connect, hostKeypair, loadClips, numArg, retry } from './chain.ts';
 import { liveHostKeypair, loadLiveCameras } from './live-config.ts';
 
@@ -37,8 +38,7 @@ if ((await fetchMaybeConfig(operator.rpc, configPda)).exists) {
   console.log('config created', configPda);
 }
 
-async function ensureCamera(name: string, country: string, hostKeyPath: string) {
-  const host = await clientFor(hostKeyPath);
+async function ensureCamera(name: string, country: string, host = operator) {
   const [camera] = await findCameraPda({ host: host.payer.address, name });
   let existing = await fetchMaybeCamera(operator.rpc, camera);
   if (!existing.exists) {
@@ -66,6 +66,10 @@ async function ensureCamera(name: string, country: string, hostKeyPath: string) 
   }
 }
 
-for (const clip of loadClips()) await retry(async () => ensureCamera(clip.name, clip.country, await hostKeypair(clip)), 6, true);
-for (const cam of loadLiveCameras()) await retry(async () => ensureCamera(cam.name, cam.country, await liveHostKeypair(cam)), 6, true);
+if (!process.argv.includes('--live-video-only')) {
+  for (const clip of loadClips()) await retry(async () => ensureCamera(clip.name, clip.country, await clientFor(await hostKeypair(clip))), 6, true);
+  for (const cam of loadLiveCameras()) await retry(async () => ensureCamera(cam.name, cam.country, await clientFor(await liveHostKeypair(cam))), 6, true);
+}
+// Video cameras use the existing operator wallet so they need no new private keys.
+for (const stream of trafficStreams) await retry(() => ensureCamera(stream.name, stream.country), 6, true);
 console.log('setup done');

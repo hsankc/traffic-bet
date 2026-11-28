@@ -8,7 +8,8 @@
     "count": "tsx src/count.ts",
     "setup": "tsx src/setup.ts",
     "bots": "tsx src/bots.ts",
-    "live": "tsx src/live.ts"
+    "live": "tsx src/live.ts",
+    "live:video": "tsx src/live-video.ts"
   },
   "dependencies": {
     "@solana-program/system": "^0.16.0",

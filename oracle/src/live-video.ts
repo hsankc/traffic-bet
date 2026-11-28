@@ -1,0 +1,441 @@
+// DEMO live show (lead-owned): ONE round at a time on a random public traffic camera, back to back.
+//   open (bets ~22 s) -> count (30 s of live video, YOLOX + line crossing) -> settle on chain -> next camera.
+// The evidence file (every detection of the window) is archived on the public `evidence` branch and its
+// SHA-256 is written on-chain with the count. Live counts for the web page go out over a read-only SSE
+// endpoint bound to 127.0.0.1 (a tunnel may expose that one port, see README).
+// Streams: Louisiana DOTD (511LA). DEMO: devnet test SOL only.
+//
+// Usage: CLUSTER=devnet npm -w oracle run live:video [-- --publish --rounds 0 --range-width 1 --port 8787]
+//        npm -w oracle run live:video -- --file app/public/clips/nyc-d.mp4   (offline dry run, no chain)
+import { createServer, type ServerResponse } from 'node:http';
+import { basename, resolve } from 'node:path';
+import {
+  CameraStatus, DEFAULT_PARAMS, fetchAllMaybeCamera, fetchConfig, fetchMaybeRound, findCameraPda,
+  findConfigPda, findRoundPda, getCollectFeeInstructionAsync, getCreateRoundInstructionAsync,
+  getSettleRoundInstruction, getVoidRoundInstructionAsync, hexToBytes, recount, RoundStatus, sha256Hex,
+  trackAndCount, type Box, type Evidence, type EvidenceFrame,
+} from '@traffic-bet/client';
+import type { Address } from '@solana/kit';
+import { streamCommitment, trafficStreams, type StreamZone, type TrafficStream } from '../../client/src/live-video.ts';
+import { connect, nowSecs, numArg, retry, sleep } from './chain.ts';
+import { createYoloxDetector, yoloxDetectorName } from './detect-yolox.ts';
+import { VIDEO_FPS, videoFrames } from './live-video-frames.ts';
+import { publishFiles, readEvidenceFile, syncEvidence } from './publish.ts';
+import { addResult, parseStats, statsPath } from './stats.ts';
+
+const BET_SECS = numArg('bet-secs', 22);
+const COUNT_SECS = numArg('count-secs', 30);
+const RANGE_WIDTH = numArg('range-width', 1);
+const MAX_ROUNDS = numArg('rounds', 0); // 0 = run forever
+const PORT = numArg('port', 8787);
+const SETTLE_GRACE = 600;
+const FALLBACK_MEDIAN = 4;
+const KEEP_EVIDENCE = 300; // rounds of evidence kept on the archive branch
+const confirmed = { commitment: 'confirmed' } as const;
+const stamp = () => new Date().toISOString().slice(11, 19);
+const log = (message: string) => console.log(`${stamp()} ${message}`);
+const arg = (name: string) => {
+  const index = process.argv.indexOf(name);
+  return index > 0 ? process.argv[index + 1] : undefined;
+};
+const round3 = (value: number) => Math.round(value * 1000) / 1000;
+
+const paramsFor = ({ axis, pos }: StreamZone) => ({ ...DEFAULT_PARAMS, maxStep: 0.1, minHits: 2, axis, pos });
+const outcomeOf = (count: number, lo: number, hi: number) => (count < lo ? 'Under' : count <= hi ? 'Range' : 'Over');
+
+/** Range = recent median +- width, so Under / Range / Over are roughly balanced. */
+export function suggestRange(counts: number[], width: number): [number, number] {
+  let median = FALLBACK_MEDIAN;
+  if (counts.length >= 3) {
+    const sorted = [...counts].sort((a, b) => a - b);
+    median = Math.round((sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2);
+  }
+  const lo = Math.max(1, median - width);
+  return [lo, Math.max(lo, median + width)];
+}
+
+// ---- read-only live feed (SSE) ---------------------------------------------------------------------
+
+type ShowEvent =
+  | { type: 'round'; id: string; camera: string; lo: number; hi: number; createdAt: number; betsCloseAt: number; windowEndAt: number }
+  | { type: 'count'; id: string; camera: string; count: number; t: number }
+  | { type: 'result'; id: string; camera: string; count: number; outcome: string; t: number };
+
+const clients = new Set<ServerResponse>();
+const lastEvent: Partial<Record<ShowEvent['type'], ShowEvent>> = {};
+
+function emit(event: ShowEvent) {
+  lastEvent[event.type] = event;
+  const line = `data: ${JSON.stringify(event)}\n\n`;
+  for (const client of clients) client.write(line);
+}
+
+function startFeed() {
+  const server = createServer((request, response) => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+    const path = request.url?.split('?')[0] ?? '';
+    if (request.method !== 'GET' || !['/events', '/state'].includes(path)) {
+      response.writeHead(404, headers).end();
+      return;
+    }
+    if (path === '/state') {
+      response.writeHead(200, { ...headers, 'Content-Type': 'application/json' }).end(JSON.stringify(lastEvent));
+      return;
+    }
+    response.writeHead(200, { ...headers, 'Content-Type': 'text/event-stream', Connection: 'keep-alive' });
+    response.write('retry: 2000\n\n');
+    for (const event of Object.values(lastEvent)) response.write(`data: ${JSON.stringify(event)}\n\n`);
+    clients.add(response);
+    request.on('close', () => clients.delete(response));
+  });
+  setInterval(() => { for (const client of clients) client.write(': keepalive\n\n'); }, 15_000).unref();
+  server.listen(PORT, '127.0.0.1');
+  log(`live count feed on http://127.0.0.1:${PORT}/events (read-only, local only)`);
+}
+
+// ---- capture + detection -----------------------------------------------------------------------------
+
+type Detector = Awaited<ReturnType<typeof createYoloxDetector>>;
+
+class Capture {
+  readonly frames: EvidenceFrame[] = [];
+  size: Evidence['frameSize'] | undefined;
+  ready = false;
+  done = false;
+  interrupted = false;
+  private window: { start: number; end: number } | undefined;
+  private stopped = false;
+  private lastCount = -1;
+  private lastSent = 0;
+  onCount: ((count: number) => void) | undefined;
+
+  constructor(readonly stream: TrafficStream, private readonly detector: Detector, private readonly file?: string) {}
+
+  setWindow(start: number, end: number) {
+    this.window = { start, end };
+  }
+
+  stop() {
+    this.stopped = true;
+  }
+
+  count() {
+    return this.size ? trackAndCount(this.frames, this.size, paramsFor(this.stream.zone)) : undefined;
+  }
+
+  async run() {
+    let attempts = 0;
+    while (!this.stopped && !this.done) {
+      try {
+        const input = this.file ?? this.stream.hlsUrl;
+        for await (const frame of videoFrames(input, !this.file, COUNT_SECS)) {
+          if (this.stopped) break;
+          attempts = 0;
+          this.ready = true;
+          const window = this.window;
+          if (!window || frame.t < window.start) continue;
+          if (frame.t >= window.end) { this.done = true; break; }
+          const size: Evidence['frameSize'] = [frame.width, frame.height];
+          if (this.size && (this.size[0] !== size[0] || this.size[1] !== size[1])) { this.interrupted = true; continue; }
+          this.size = size;
+          const detected = await this.detector.detect(frame, this.stream.zone.roi);
+          const t = round3(frame.t - window.start);
+          const previous = this.frames.at(-1)?.t;
+          if (previous !== undefined && t - previous > 3) this.interrupted = true;
+          this.frames.push({ t, boxes: detected.boxes.map(box => box.map(value => Math.round(value * 10) / 10) as Box) });
+          const now = Date.now();
+          const count = this.count()!.count;
+          if (count !== this.lastCount || now - this.lastSent > 2000) {
+            this.lastCount = count;
+            this.lastSent = now;
+            this.onCount?.(count);
+          }
+        }
+        if (this.file) this.done = true;
+      } catch (error) {
+        log(`[${this.stream.id}] capture: ${(error as Error).message.slice(0, 120)}`);
+      }
+      if (this.done || this.stopped) break;
+      if (this.window) this.interrupted = true;
+      if (++attempts > 5) break;
+      await sleep(1000);
+    }
+    this.done = true;
+  }
+
+  /** Enough frames, no long gap, and the window really started and ended. */
+  complete() {
+    const frames = this.frames;
+    return !this.interrupted && frames.length >= VIDEO_FPS * COUNT_SECS * 0.7
+      && frames[0].t <= 3 && frames.at(-1)!.t >= COUNT_SECS - 3;
+  }
+}
+
+function evidenceFor(capture: Capture, start: number, commitment: string): { evidence: Evidence; bytes: Buffer } {
+  const { stream } = capture;
+  const params = paramsFor(stream.zone);
+  const { count, crossings } = trackAndCount(capture.frames, capture.size!, params);
+  const evidence = {
+    version: 1,
+    clipId: `stream:${stream.id}:${start}`,
+    // A live window has a source commitment in place of a clip file hash.
+    clipSha256: commitment,
+    detector: yoloxDetectorName,
+    sampleFps: VIDEO_FPS,
+    frameSize: capture.size!,
+    params,
+    frames: capture.frames,
+    crossings,
+    count,
+    source: {
+      provider: 'hls', cameraId: stream.id, title: stream.title, city: stream.city, videoUrl: stream.hlsUrl,
+      attribution: stream.attribution, windowStart: start, windowEnd: start + COUNT_SECS, commitment, zone: stream.zone, demo: true,
+    },
+  } satisfies Evidence & { source: object };
+  return { evidence, bytes: Buffer.from(JSON.stringify(evidence), 'utf8') };
+}
+
+// ---- offline dry run ----------------------------------------------------------------------------------
+
+async function dryRun(file: string, camera?: TrafficStream) {
+  const stream: TrafficStream = camera ?? {
+    ...trafficStreams[0], id: 'local-file', hlsUrl: basename(file),
+    zone: { axis: 'y', pos: 0.55, roi: [0, 0, 1, 1] },
+  };
+  const detector = await createYoloxDetector(4);
+  const capture = new Capture(stream, detector, file);
+  capture.setWindow(0, COUNT_SECS);
+  try { await capture.run(); } finally { await detector.release(); }
+  if (!capture.frames.length) throw new Error('No frames captured');
+  const { evidence, bytes } = evidenceFor(capture, 0, await streamCommitment(stream.id, 0));
+  if (recount(JSON.parse(bytes.toString('utf8')) as Evidence).count !== evidence.count) throw new Error('recount mismatch');
+  console.log(`${evidence.frames.length} frames at ${VIDEO_FPS} fps, ${evidence.frameSize.join('x')}, ${evidence.count} crossings, range ${suggestRange([evidence.count], RANGE_WIDTH).join('-')}`);
+  console.log(`Evidence SHA-256 ${await sha256Hex(bytes)}`);
+}
+
+// ---- the show -----------------------------------------------------------------------------------------
+
+async function runShow(streams: TrafficStream[]) {
+  if ((process.env.CLUSTER ?? 'devnet') !== 'devnet') throw new Error('Live video uses devnet test SOL only');
+  const client = await connect();
+  const genesis = await retry(() => client.rpc.getGenesisHash().send());
+  if (!genesis.startsWith('EtWTRABZaYq6iMfeYKouRu166VU2xqa1')) throw new Error('RPC is not Solana devnet');
+  const [configPda] = await findConfigPda();
+  const { data: config } = await retry(() => fetchConfig(client.rpc, configPda, confirmed));
+  if (config.oracle !== client.payer.address) throw new Error('The configured wallet is not the devnet oracle');
+  const addresses = await Promise.all(streams.map(async stream => (await findCameraPda({ host: client.payer.address, name: stream.name }))[0]));
+  const registered = await retry(() => fetchAllMaybeCamera(client.rpc, addresses, confirmed));
+  registered.forEach((account, i) => {
+    if (!account.exists || account.data.status !== CameraStatus.Approved) {
+      throw new Error(`${streams[i].id}: run devnet setup with the oracle wallet to register and approve this camera`);
+    }
+  });
+  const cameraAddress = new Map(streams.map((stream, i) => [stream.id, addresses[i]]));
+  const publish = process.argv.includes('--publish');
+  if (publish) await syncEvidence();
+  startFeed();
+  const detector = await createYoloxDetector(4);
+
+  let lastId = -1n;
+  let lastCamera: string | undefined;
+  const cooldown = new Map<string, number>();
+  const feeQueue: { id: bigint; round: Address }[] = [];
+
+  const pick = () => {
+    const usable = streams.filter(s => s.id !== lastCamera && (cooldown.get(s.id) ?? 0) < nowSecs());
+    const pool = usable.length ? usable : streams.filter(s => s.id !== lastCamera);
+    const r = new Uint32Array(1);
+    crypto.getRandomValues(r);
+    return (pool.length ? pool : streams)[r[0] % (pool.length || streams.length)];
+  };
+
+  async function voidRound(round: Address, why: string) {
+    const instruction = await getVoidRoundInstructionAsync({ admin: client.payer, round });
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        await client.sendTransaction([instruction]);
+        log(`round voided and refunded (${why})`);
+        return;
+      } catch {
+        const state = await fetchMaybeRound(client.rpc, round, confirmed).catch(() => undefined);
+        if (state?.exists && state.data.status !== RoundStatus.Open) return;
+        await sleep(2000 * (attempt + 1));
+      }
+    }
+  }
+
+  async function sweepStale() {
+    const { data: current } = await retry(() => fetchConfig(client.rpc, configPda, confirmed));
+    for (let i = 1n; i <= 12n && i <= current.roundCount; i++) {
+      const round = await findRoundPda(current.roundCount - i);
+      const state = await fetchMaybeRound(client.rpc, round, confirmed).catch(() => undefined);
+      if (state?.exists && state.data.status === RoundStatus.Open && BigInt(nowSecs()) > state.data.windowEndAt + 90n) {
+        await voidRound(round, `stale round ${state.data.id}`);
+      }
+    }
+  }
+
+  async function collectDue() {
+    for (const entry of [...feeQueue]) {
+      const state = await fetchMaybeRound(client.rpc, entry.round, confirmed);
+      const drop = () => feeQueue.splice(feeQueue.indexOf(entry), 1);
+      if (!state.exists || state.data.status !== RoundStatus.Settled || state.data.fee === 0n || state.data.feeCollected) { drop(); continue; }
+      if (BigInt(nowSecs()) < state.data.settledAt + config.challengeSecs + 2n) continue;
+      await client.sendTransaction([await getCollectFeeInstructionAsync({
+        round: entry.round, camera: state.data.camera, host: state.data.host, treasury: config.treasury,
+      })]);
+      drop();
+      log(`round ${entry.id}: fee split to host and treasury`);
+    }
+  }
+
+  async function openRound(stream: TrafficStream, lo: number, hi: number) {
+    const address = cameraAddress.get(stream.id)!;
+    const { data } = await retry(() => fetchConfig(client.rpc, configPda, confirmed));
+    let id = data.roundCount;
+    if (id <= lastId) id = lastId + 1n;
+    const round = await findRoundPda(id);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const betsCloseAt = nowSecs() + BET_SECS;
+      const create = await getCreateRoundInstructionAsync({
+        oracle: client.payer, camera: address, round,
+        clipHash: hexToBytes(await streamCommitment(stream.id, betsCloseAt)),
+        rangeLo: lo, rangeHi: hi,
+        betsCloseAt: BigInt(betsCloseAt), windowEndAt: BigInt(betsCloseAt + COUNT_SECS),
+        settleDeadline: BigInt(betsCloseAt + COUNT_SECS + SETTLE_GRACE),
+      });
+      try {
+        await client.sendTransaction([create]);
+      } catch (err) {
+        // A send can fail after it landed (rate limit while confirming): adopt the round if it exists.
+        const landed = await fetchMaybeRound(client.rpc, round, confirmed).catch(() => undefined);
+        if (!landed?.exists) {
+          log(`create round failed (${(err as Error).message.slice(0, 80)}), retrying`);
+          await sleep(1500 * (attempt + 1));
+          continue;
+        }
+      }
+      const landed = await retry(async () => {
+        const state = await fetchMaybeRound(client.rpc, round, confirmed);
+        if (!state.exists) throw new Error('round not visible yet');
+        return state;
+      });
+      lastId = id;
+      return {
+        id, address: round, betsCloseAt: Number(landed.data.betsCloseAt), windowEndAt: Number(landed.data.windowEndAt),
+        settleDeadline: Number(landed.data.settleDeadline),
+      };
+    }
+    throw new Error('could not open a round');
+  }
+
+  async function settle(round: Address, count: number, hash: string, deadline: number) {
+    const instruction = getSettleRoundInstruction({
+      oracle: client.payer, config: configPda, round, count, evidenceHash: hexToBytes(hash),
+    });
+    for (;;) {
+      try {
+        await client.sendTransaction([instruction]);
+        return;
+      } catch (err) {
+        const state = await fetchMaybeRound(client.rpc, round, confirmed).catch(() => undefined);
+        if (state?.exists && state.data.status !== RoundStatus.Open) return;
+        if (nowSecs() > deadline) throw err;
+        await sleep(2500);
+      }
+    }
+  }
+
+  let next: Capture | undefined;
+  const warm = (stream: TrafficStream) => {
+    const capture = new Capture(stream, detector);
+    void capture.run();
+    return capture;
+  };
+
+  await sweepStale().catch(error => log(`sweep: ${(error as Error).message.slice(0, 80)}`));
+  log(`DEMO live show: ${streams.length} camera(s), bets ${BET_SECS} s + count ${COUNT_SECS} s, range = median +- ${RANGE_WIDTH}`);
+
+  for (let played = 0; MAX_ROUNDS === 0 || played < MAX_ROUNDS; played++) {
+    let capture = next;
+    next = undefined;
+    try {
+      if (!capture) capture = warm(pick());
+      const waitUntil = Date.now() + 20_000;
+      while (!capture.ready && !capture.done && Date.now() < waitUntil) await sleep(250);
+      if (!capture.ready) {
+        cooldown.set(capture.stream.id, nowSecs() + 300);
+        capture.stop();
+        log(`[${capture.stream.id}] stream not ready, trying another camera`);
+        played--;
+        continue;
+      }
+      const stream = capture.stream;
+      lastCamera = stream.id;
+      const stats = parseStats(await readEvidenceFile(statsPath(stream.id)).catch(() => undefined));
+      const [lo, hi] = suggestRange(stats?.counts ?? [], RANGE_WIDTH);
+      const round = await openRound(stream, lo, hi);
+      const start = round.betsCloseAt;
+      const end = round.windowEndAt;
+      const commitment = await streamCommitment(stream.id, start);
+      capture.setWindow(start, end);
+      capture.onCount = count => emit({ type: 'count', id: round.id.toString(), camera: stream.id, count, t: Date.now() / 1000 });
+      emit({ type: 'round', id: round.id.toString(), camera: stream.id, lo, hi, createdAt: nowSecs(), betsCloseAt: start, windowEndAt: end });
+      log(`round ${round.id} open on ${stream.title}, ${stream.city} (range ${lo}-${hi}), bets close in ${start - nowSecs()} s`);
+
+      // Warm the next camera while this window is counted (decoding only, no detection outside a window).
+      await sleep(Math.max(0, start - nowSecs() + 1) * 1000);
+      next = warm(pick());
+      while (!capture.done && nowSecs() < end + 8) await sleep(250);
+      capture.stop();
+
+      if (!capture.complete()) {
+        cooldown.set(stream.id, nowSecs() + 120);
+        await voidRound(round.address, `incomplete capture of ${stream.id}: ${capture.frames.length} frames`);
+        emit({ type: 'result', id: round.id.toString(), camera: stream.id, count: -1, outcome: 'Void', t: nowSecs() });
+        continue;
+      }
+      const { evidence, bytes } = evidenceFor(capture, start, commitment);
+      if (recount(JSON.parse(bytes.toString('utf8')) as Evidence).count !== evidence.count) throw new Error('evidence recount mismatch');
+      const hash = await sha256Hex(bytes);
+      // The chain clock can trail wall time: settle() retries until the window is over there too.
+      await sleep(Math.max(0, end + 1 - nowSecs()) * 1000);
+      await settle(round.address, evidence.count, hash, round.settleDeadline);
+      const outcome = outcomeOf(evidence.count, lo, hi);
+      emit({ type: 'result', id: round.id.toString(), camera: stream.id, count: evidence.count, outcome, t: nowSecs() });
+      log(`round ${round.id} settled: ${evidence.count} vehicles -> ${outcome} (range ${lo}-${hi}), evidence ${hash.slice(0, 12)}`);
+      feeQueue.push({ id: round.id, round: round.address });
+
+      if (publish) {
+        const updated = addResult(stats, stream.id, {
+          roundId: Number(round.id), count: evidence.count, line: hi, settledAt: nowSecs(), clipLastModified: start, evidenceSha256: hash,
+        });
+        const old = round.id - BigInt(KEEP_EVIDENCE);
+        void publishFiles([
+          { path: `live/${round.id}.json`, data: bytes },
+          { path: statsPath(stream.id), data: JSON.stringify(updated) },
+        ], { message: `live round ${round.id}: ${evidence.count} vehicles (DEMO)`, remove: old >= 0n ? [`live/${old}.json`] : [] })
+          .catch(error => log(`archive push failed: ${(error as Error).message.slice(0, 80)}`));
+      }
+      void collectDue().catch(error => log(`fees: ${(error as Error).message.slice(0, 80)}`));
+    } catch (error) {
+      log(`round failed: ${(error as Error).message}`);
+      capture?.stop();
+      await sleep(3000);
+    }
+  }
+  next?.stop();
+  for (let i = 0; i < 12 && feeQueue.length; i++) {
+    await sleep(5000);
+    await collectDue().catch(() => undefined);
+  }
+  await detector.release();
+  process.exit(0);
+}
+
+const file = arg('--file');
+const cameraId = arg('--camera');
+const camera = trafficStreams.find(stream => stream.id === cameraId);
+if (cameraId && !camera) throw new Error(`Unknown camera: ${cameraId}`);
+if (file) await dryRun(resolve(process.env.INIT_CWD ?? process.cwd(), file), camera);
+else await runShow(camera ? [camera] : trafficStreams);

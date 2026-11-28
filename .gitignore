@@ -12,3 +12,4 @@ test-ledger/
 oracle/models/*.onnx
 *.tsbuildinfo
 /.evidence-worktree/
+/app/public/evidence/live/

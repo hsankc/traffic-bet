@@ -97,22 +97,20 @@ function suppressOverlaps(boxes: Box[]): Box[] {
   return kept;
 }
 
-export async function detectYolox(frames: Frame[], fractions: Roi): Promise<EvidenceFrame[]> {
-  if (frames.length === 0) return [];
-
-  const roi = pixelRoi(frames[0], fractions);
-  const tiles = tileOrigins(roi.height).flatMap((y) => tileOrigins(roi.width).map((x) => ({
-    x: roi.x + x,
-    y: roi.y + y,
-    width: Math.min(tileSize, roi.width),
-    height: Math.min(tileSize, roi.height),
-  })));
+/** Reuses the model and input tensor across frames. Call detect serially per session. */
+export async function createYoloxDetector(intraOpNumThreads?: number) {
   const pixels = new Float32Array(3 * planeSize);
   const images = new Tensor('float32', pixels, [1, 3, tileSize, tileSize]);
-  const session = await InferenceSession.create(modelPath);
-  try {
-    const detections: EvidenceFrame[] = [];
-    for (const frame of frames) {
+  const session = await InferenceSession.create(modelPath, { intraOpNumThreads });
+  return {
+    async detect(frame: Frame, fractions: Roi): Promise<EvidenceFrame> {
+      const roi = pixelRoi(frame, fractions);
+      const tiles = tileOrigins(roi.height).flatMap((y) => tileOrigins(roi.width).map((x) => ({
+        x: roi.x + x,
+        y: roi.y + y,
+        width: Math.min(tileSize, roi.width),
+        height: Math.min(tileSize, roi.height),
+      })));
       const candidates: Box[] = [];
       for (const tile of tiles) {
         const scale = preprocess(frame, tile, pixels);
@@ -128,10 +126,20 @@ export async function detectYolox(frames: Frame[], fractions: Roi): Promise<Evid
         const cy = y + h / 2;
         return cx >= roi.x && cx < roi.x + roi.width && cy >= roi.y && cy < roi.y + roi.height;
       });
-      detections.push({ t: frame.t, boxes });
-    }
+      return { t: frame.t, boxes };
+    },
+    release: () => session.release(),
+  };
+}
+
+export async function detectYolox(frames: Frame[], fractions: Roi): Promise<EvidenceFrame[]> {
+  if (frames.length === 0) return [];
+  const detector = await createYoloxDetector();
+  try {
+    const detections: EvidenceFrame[] = [];
+    for (const frame of frames) detections.push(await detector.detect(frame, fractions));
     return detections;
   } finally {
-    await session.release();
+    await detector.release();
   }
 }
