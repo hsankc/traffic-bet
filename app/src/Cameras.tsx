@@ -42,13 +42,17 @@ export function CameraStatusPill({ status }: { status: CameraStatus }) {
   return <span className="phase">{t(`cameras.status.${CameraStatus[status]}` as MessageKey)}</span>;
 }
 
-// Thumbnails load one at a time: every live stream is a full player and devnet-sized pages should stay light.
-let thumbQueue: Promise<void> = Promise.resolve();
+// Thumbnails load three at a time: every live stream is a full player, so each one grabs a frame and is released.
+let thumbSlots = 3;
+const thumbWaiting: (() => void)[] = [];
+const takeSlot = () => new Promise<void>((resolve) => { if (thumbSlots > 0) { thumbSlots -= 1; resolve(); } else thumbWaiting.push(resolve); });
+const releaseSlot = () => { const next = thumbWaiting.shift(); if (next) next(); else thumbSlots += 1; };
 
 /** First frame of a live HLS camera, loaded only when the card scrolls into view, then released. */
 function LiveThumb({ stream }: { stream: TrafficStream }) {
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const snap = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const el = box.current;
@@ -58,11 +62,23 @@ function LiveThumb({ stream }: { stream: TrafficStream }) {
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      thumbQueue = thumbQueue.then(() => new Promise<void>((resolve) => void import('hls.js').then(({ default: Hls }) => {
+      void takeSlot().then(() => new Promise<void>((resolve) => void import('hls.js').then(({ default: Hls }) => {
         const v = video.current;
         if (!v) { resolve(); return; }
-        const fallback = window.setTimeout(resolve, 25000);
-        const done = () => { window.clearTimeout(fallback); setReady(true); v.pause(); timer = window.setTimeout(() => { hls?.destroy(); resolve(); }, 400); };
+        const fallback = window.setTimeout(resolve, 15000);
+        // Keep the frame on a canvas: releasing the player clears the video element.
+        const done = () => {
+          window.clearTimeout(fallback);
+          const c = snap.current;
+          if (c && v.videoWidth) {
+            c.width = v.videoWidth;
+            c.height = v.videoHeight;
+            try { c.getContext('2d')?.drawImage(v, 0, 0); } catch { /* a tainted frame stays on the video */ }
+          }
+          setReady(true);
+          v.pause();
+          timer = window.setTimeout(() => { hls?.destroy(); resolve(); }, 400);
+        };
         if (Hls.isSupported()) {
           const instance = new Hls({ maxBufferLength: 2, startLevel: 0 });
           hls = instance;
@@ -71,10 +87,11 @@ function LiveThumb({ stream }: { stream: TrafficStream }) {
           v.addEventListener('loadeddata', done, { once: true });
           void v.play().catch(() => undefined);
         } else {
+          v.crossOrigin = 'anonymous';
           v.src = stream.hlsUrl;
           v.addEventListener('loadeddata', done, { once: true });
         }
-      })));
+      }))).finally(releaseSlot);
     }, { rootMargin: '120px' });
     observer.observe(el);
     return () => { observer.disconnect(); window.clearTimeout(timer); hls?.destroy(); };
@@ -82,6 +99,7 @@ function LiveThumb({ stream }: { stream: TrafficStream }) {
   return (
     <div className={ready ? 'camera-live ready' : 'camera-live'} ref={box}>
       <video ref={video} muted playsInline aria-label={stream.title} />
+      <canvas ref={snap} aria-hidden="true" />
       <span className="camera-pulse"><i /> LIVE</span>
     </div>
   );
