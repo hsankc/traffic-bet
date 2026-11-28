@@ -7,10 +7,12 @@ import useSWR from 'swr';
 import { getBase64Encoder, isAddress, type Address } from '@solana/kit';
 import { useConnectedWallet } from '@solana/kit-plugin-wallet/react';
 import {
-  getBetDecoder, getBetSize, getPlaceBetInstructionAsync, RoundStatus, Side, type Round,
+  getBetDecoder, getBetSize, getPlaceBetInstructionAsync, RoundStatus, Side, type Bet, type Round,
 } from '../../client/src/index';
+import { fill, gameText } from './gameText';
+import { expectedPayout, formatSol } from './round';
 import { trafficStreams, type TrafficStream } from '../../client/src/live-video';
-import { useCamera, useExistingBet, useRounds } from './chain';
+import { useCamera, useExistingBet, useMyBet, useRounds } from './chain';
 import { preview, programAddress } from './config';
 import { GameScreen, type GameBet, type GameRound, type Outcome } from './GameScreen';
 import { LivePlayer } from './LivePlayer';
@@ -21,7 +23,7 @@ import { WorldTransition } from './WorldTransition';
 import { walletClient } from './wallet-client';
 import { InlineError, useTransaction } from './Wallet';
 import { Winnings } from './Bets';
-import { useT } from './prefs';
+import { usePrefs, useT } from './prefs';
 
 const RESULT_SECS = 6;
 const SIDE_OF: Record<Outcome, Side> = { under: Side.Under, range: Side.Range, over: Side.Over };
@@ -124,6 +126,24 @@ function phaseOf(round: Round, now: number): Pick<GameRound, 'phase' | 'endsAt' 
   return { phase: 'waiting' };
 }
 
+/** Result of the round that just ended, with the wallet's own win or loss. */
+function RoundToast({ round, mine }: { round: Round; mine?: Bet | null }) {
+  const g = gameText[usePrefs().lang];
+  const voided = round.status === RoundStatus.Void;
+  const outcome = round.winningSide.__option === 'Some' ? OUTCOME_OF[round.winningSide.value] : undefined;
+  const payout = mine ? expectedPayout(round, mine.side, mine.amount) ?? 0n : 0n;
+  return (
+    <div className={`gs-result gs-toast${outcome ? ` gs-${outcome}` : ''}`} role="status">
+      <span>{fill(g.roundOf, { id: round.id.toString() })}</span>
+      {voided ? <em>{g.voided}</em> : <><strong>{round.count}</strong><span>{g.vehicles}</span>
+        {outcome && <em>{fill(g.won, { outcome: g[outcome] })}</em>}</>}
+      {mine && (voided ? <b className="gs-mine">{fill(g.refunded, { sol: formatSol(mine.amount) })}</b>
+        : payout > 0n ? <b className="gs-mine win">{fill(g.youWon, { sol: formatSol(payout) })}</b>
+          : <b className="gs-mine lose">{fill(g.youLost, { sol: formatSol(mine.amount) })}</b>)}
+    </div>
+  );
+}
+
 export function LiveGame() {
   const t = useT();
   const [now, setNow] = useState(() => Date.now() / 1000);
@@ -150,6 +170,18 @@ export function LiveGame() {
   const owner = wallet?.account.address && isAddress(wallet.account.address) ? wallet.account.address : undefined;
   const existing = useExistingBet((current?.address ?? programAddress) as Address, owner);
   const tx = useTransaction();
+  // Show the previous round's result for a while after it ends: the next round opens a second later.
+  const prev = v3[1];
+  const prevKey = prev ? `${prev.data.id}:${prev.data.status}` : '';
+  const [toast, setToast] = useState<{ id: string; until: number }>();
+  useEffect(() => {
+    if (!prev || prev.data.status === RoundStatus.Open) return;
+    const endedAt = prev.data.status === RoundStatus.Settled ? Number(prev.data.settledAt) : Number(prev.data.windowEndAt);
+    const at = Date.now() / 1000;
+    if (at - endedAt < 25) setToast({ id: prev.data.id.toString(), until: at + 12 });
+  }, [prevKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toastRound = toast && now < toast.until && prev?.data.id.toString() === toast.id ? prev : undefined;
+  const myPrev = useMyBet(toastRound?.address, owner);
   // A bet (or its error) belongs to one round: clear it when the next round opens.
   const roundKey = current?.address;
   useEffect(() => { tx.reset(); }, [roundKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -230,6 +262,7 @@ export function LiveGame() {
           onDone={() => setTransition(undefined)}
         />
       )}
+      {toastRound && <RoundToast round={toastRound.data} mine={myPrev.data} />}
     </GameScreen>
     <InlineError error={tx.error} fallback="wallet.transactionError" />
     </>

@@ -108,3 +108,9 @@
 
 /* Recorded replays inside the game screen: the screen shows its own counter. */
 .gs-stage .replay .counter { display: none; }
+
+/* Result of the round that just ended, shown over the next round's camera. */
+.gs-result.gs-toast { z-index: 8; top: 50%; }
+.gs-mine { margin-top: 12px; padding: 9px 20px; border-radius: 12px; background: #3a3a3a; color: #fff; font-size: clamp(1rem, 2.4cqw, 1.4rem); font-weight: 850; letter-spacing: .02em; }
+.gs-mine.win { background: #1f9d55; box-shadow: 0 0 28px rgba(31, 157, 85, .55); }
+.gs-mine.lose { background: #c0392b; }

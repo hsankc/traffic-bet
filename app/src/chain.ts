@@ -85,6 +85,15 @@ export function useExistingBet(round: Address, owner: Address | undefined) {
   }, poll);
 }
 
+/** The wallet's bet in one round (null when it has none or already claimed). */
+export function useMyBet(round: Address | undefined, owner: Address | undefined) {
+  return useSWR(!preview && round && owner ? ['my-bet', round, owner] as const : null, async ([, round, owner]) => {
+    const [address] = await findBetPda({ round, owner });
+    const bet = await fetchMaybeBet(rpc, address, confirmed);
+    return bet.exists ? bet.data : null;
+  }, poll);
+}
+
 async function loadBets(owner: Address) {
   const accounts = await rpc.getProgramAccounts(programAddress, {
     ...confirmed, encoding: 'base64',
