@@ -8,11 +8,17 @@ export const demo = fileURLToPath(new URL('.', import.meta.url));
 export const out = path.join(demo, 'out');
 export const fps = 30;
 export const liveUrl = 'https://hsankc.github.io/traffic-bet/';
-export const voicePath = (id) => path.join(out, 'vo', `${id}.wav`);
-export const scenePath = (id) => path.join(out, 'scenes', `${id}.mp4`);
+// DEMO_LANG=tr builds the Turkish cut: Turkish UI, narration, captions and file names.
+export const lang = process.env.DEMO_LANG === 'tr' ? 'tr' : 'en';
+const suffix = lang === 'en' ? '' : `-${lang}`;
+export const videoName = `crossline-demo${suffix}.mp4`;
+export const voicePath = (id) => path.join(out, `vo${suffix}`, `${id}.wav`);
+// DEMO_SCENES=en reuses the English screen recordings for another narration.
+const sceneSuffix = process.env.DEMO_SCENES === 'en' ? '' : suffix;
+export const scenePath = (id) => path.join(out, `scenes${sceneSuffix}`, `${id}.mp4`);
 
 export async function scenes() {
-  return JSON.parse(await readFile(path.join(demo, 'voiceover.json'), 'utf8'));
+  return JSON.parse(await readFile(path.join(demo, lang === 'en' ? 'voiceover.json' : `voiceover.${lang}.json`), 'utf8'));
 }
 
 export function run(command, args, { input, cwd } = {}) {

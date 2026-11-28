@@ -1,3 +1,5 @@
+import { lang } from './common.mjs';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs, parseEnv } from 'node:util';
@@ -42,7 +44,7 @@ async function gemini(text, keys, voiceName) {
   for (const [index, key] of keys.entries()) {
     try {
       const take = await geminiWith(text, key, voiceName);
-      await new Promise((resolve) => setTimeout(resolve, 11_000)); // stay under the free-tier per-minute limit
+      await new Promise((resolve) => setTimeout(resolve, 22_000)); // stay under the free-tier per-minute limit
       return take;
     } catch (error) {
       if (index === keys.length - 1 || !/HTTP (401|403|429)$/.test(error.message)) throw error;
@@ -58,7 +60,9 @@ async function geminiWith(text, key, voiceName) {
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     signal: AbortSignal.timeout(120_000),
     body: JSON.stringify({
-      contents: [{ parts: [{ text: `Read this English narration as written, calmly and clearly, around 150 words per minute:\n\n${text}` }] }],
+      contents: [{ parts: [{ text: lang === 'tr'
+        ? `Aşağıdaki Türkçe anlatımı yazıldığı gibi, doğal, sıcak ve profesyonel bir belgesel anlatıcısı tonuyla, net ve akıcı oku:\n\n${text}`
+        : `Read this English narration as written, calmly and clearly, around 150 words per minute:\n\n${text}` }] }],
       generationConfig: {
         responseModalities: ['AUDIO'],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
@@ -100,6 +104,8 @@ async function main() {
   const { values } = parseArgs({ options: {
     engine: { type: 'string' },
     voice: { type: 'string', default: 'Kore' },
+    // Keep scenes already synthesized (daily quotas are small): only the missing ones are requested.
+    resume: { type: 'boolean', default: false },
   } });
   if (values.engine && !['gemini', 'windows'].includes(values.engine)) {
     throw new Error('--engine must be gemini or windows');
@@ -112,14 +118,22 @@ async function main() {
   if (key) {
     try {
       // Synthesize the whole take before writing it so fallback uses one voice throughout.
+      // With --resume each take is written as soon as it arrives, so a quota error loses nothing.
       const takes = [];
       for (const [index, { id, text }] of narration.entries()) {
+        if (values.resume && existsSync(voicePath(id))) {
+          console.log(`Keeping ${id}`);
+          takes.push(undefined);
+          continue;
+        }
         console.log(`Synthesizing ${id} with Gemini`);
         // Rotate the starting key so each key stays under its per-minute limit.
         const turn = index % key.length;
-        takes.push(await gemini(text, [...key.slice(turn), ...key.slice(0, turn)], values.voice));
+        const take = await gemini(text, [...key.slice(turn), ...key.slice(0, turn)], values.voice);
+        if (values.resume) await writeFile(voicePath(id), take);
+        takes.push(take);
       }
-      for (const [index, { id }] of narration.entries()) await writeFile(voicePath(id), takes[index]);
+      for (const [index, { id }] of narration.entries()) if (takes[index]) await writeFile(voicePath(id), takes[index]);
     } catch (error) {
       const status = /^Gemini returned HTTP \d{3}$/.test(error.message) ? ` (${error.message})` : '';
       if (values.engine === 'gemini') throw new Error(`Gemini synthesis failed${status}`);

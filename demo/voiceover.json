@@ -1,10 +1,5 @@
 [
   {
-    "id": "title",
-    "text": "Crossline is a Solana devnet demo, played with test SOL.",
-    "minSeconds": 5
-  },
-  {
     "id": "intro",
     "text": "Predict how many vehicles cross a line on a live traffic camera.",
     "minSeconds": 6

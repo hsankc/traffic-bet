@@ -1,16 +1,16 @@
 import { existsSync } from 'node:fs';
 import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { encode, fps, framesFor, liveUrl, out, scenePath, scenes, seconds, TRANSITION, voicePath } from './common.mjs';
+import { lang, videoName, encode, fps, framesFor, liveUrl, out, scenePath, scenes, seconds, TRANSITION, voicePath } from './common.mjs';
 
 const repoUrl = 'https://github.com/hsankc/traffic-bet';
 const program = 'DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D';
-const cards = {
+const cardsEn = {
   title: ["Crossline — bet on the world's traffic", 'DEMO  /  SOLANA DEVNET  /  TEST SOL'],
   why: ['Why Solana', 'Fast confirmations  ·  Sub-cent fees  ·  Auditable escrow'],
   closing: ['Crossline', repoUrl, liveUrl, `Devnet program  ${program}`, 'DEMO  /  TEST SOL ONLY'],
 };
-const captions = {
+const captionsEn = {
   intro: 'Crossline  /  Solana devnet demo',
   landing: 'One round about every minute',
   live: 'Live round  /  Under, Range or Over',
@@ -21,6 +21,25 @@ const captions = {
   host: 'Host a camera  /  50% of the round fee',
   how: 'Fair play  /  Challenge window and refunds',
 };
+const cardsTr = {
+  title: ['Crossline — dünyanın trafiğine bahis', 'DEMO  /  SOLANA DEVNET  /  TEST SOL'],
+  why: ['Neden Solana', 'Hızlı onay  ·  Kuruştan düşük ücret  ·  Denetlenebilir kasa'],
+  closing: ['Crossline', repoUrl, liveUrl, `Devnet programı  ${program}`, 'DEMO  /  YALNIZCA TEST SOL'],
+};
+const captionsTr = {
+  intro: 'Crossline  /  Solana devnet demosu',
+  landing: 'Yaklaşık her dakika bir tur',
+  live: 'Canlı tur  /  Alt, Aralık veya Üst',
+  wallet: 'Cüzdanla bahis  /  Gerçek devnet işlemi, test SOL',
+  replay: 'Kayıtlı tekrar  /  Sayım nasıl çalışır',
+  proof: 'Tur kanıtı  /  Kanıt özeti ve tarayıcıda yeniden sayım',
+  cameras: 'Halka açık trafik kameraları',
+  host: 'Kamera ekle  /  Tur ücretinin yüzde 50’si',
+  how: 'Adil oyun  /  İtiraz süresi ve iadeler',
+};
+const cards = lang === 'tr' ? cardsTr : cardsEn;
+const captions = lang === 'tr' ? captionsTr : captionsEn;
+
 // Camera move per screen recording: zoom and focus point (fractions of the frame), start -> end.
 const moves = {
   intro: [[1, 0.5, 0.5], [1.06, 0.5, 0.48]],
@@ -85,9 +104,8 @@ async function main() {
     const expected = framesFor(minSeconds, voice);
     if (Object.hasOwn(cards, id)) return { id, frames: expected, card: true };
     if (id === 'wallet' && !existsSync(scenePath(id))) { console.warn('No wallet scene recorded; leaving it out'); return null; }
-    const frames = Math.round(await seconds(scenePath(id)) * fps);
-    if (frames !== expected) throw new Error(`${id}: scene length does not match the narration. Re-run record.mjs.`);
-    return { id, frames, card: false };
+    // A recording shorter than its narration holds its last frame (the camera move keeps going); a longer one is cut.
+    return { id, frames: expected, card: false };
   }));
   timeline = timeline.filter(Boolean);
   // Scenes overlap by one transition each; narration starts once the transition has finished.
@@ -109,7 +127,7 @@ async function main() {
         : ['-i', scenePath(id)];
       const filters = [...(card ? [] : zoom(id, frames)), ...await decorate(folder, id, duration)];
       await writeFile(path.join(folder, `scene-${index}.txt`),
-        `[0:v]setsar=1,format=yuv420p,trim=end_frame=${frames},setpts=N/(${fps}*TB),${filters.join(',')},fps=${fps},format=yuv420p,setsar=1[v]`);
+        `[0:v]setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=30,trim=end_frame=${frames},setpts=N/(${fps}*TB),${filters.join(',')},fps=${fps},format=yuv420p,setsar=1[v]`);
       console.log(`Rendering ${id}`);
       await encode([...source, '-filter_complex_script', `scene-${index}.txt`, '-map', '[v]', '-frames:v', String(frames),
         '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', `scene-${index}.mp4`], { cwd: folder });
@@ -122,7 +140,7 @@ async function main() {
       chain.push(`[${video}][v${index}]xfade=transition=${into[timeline[index].id] ?? 'fade'}:duration=${TRANSITION}:offset=${timeline[index].start.toFixed(6)}[x${index}]`);
       video = `x${index}`;
     }
-    chain.push(`[${video}]fade=t=in:d=0.4,fade=t=out:st=${(total - 0.6).toFixed(6)}:d=0.6[v]`);
+    chain.push(`[${video}]fade=t=in:d=0.15,fade=t=out:st=${(total - 0.6).toFixed(6)}:d=0.6[v]`);
     await writeFile(path.join(folder, 'video.txt'), chain.join(';\n'));
     console.log(`Joining ${timeline.length} scenes, ${total.toFixed(2)} s`);
     await encode([...timeline.flatMap((_, index) => ['-i', `scene-${index}.mp4`]), '-filter_complex_script', 'video.txt',
@@ -139,10 +157,10 @@ async function main() {
 
     // 4) Mux.
     await encode(['-i', 'video.mp4', '-i', 'audio.m4a', '-map', '0:v', '-map', '1:a', '-c', 'copy', '-t', total.toFixed(6),
-      '-movflags', '+faststart', 'crossline-demo.mp4'], { cwd: folder });
-    const rendered = path.join(folder, 'crossline-demo.mp4');
+      '-movflags', '+faststart', videoName], { cwd: folder });
+    const rendered = path.join(folder, videoName);
     if (await seconds(rendered) > 175.5) throw new Error('Encoded video exceeds the 175 s limit');
-    const result = path.join(out, 'crossline-demo.mp4');
+    const result = path.join(out, videoName);
     await rename(rendered, result);
     console.log(result);
   } finally {

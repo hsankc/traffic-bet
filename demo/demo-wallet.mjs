@@ -88,10 +88,11 @@ export async function walletBet(page) {
   await delay(700);
   await click('.gs-card.gs-range:enabled');
   await delay(800);
+  // 0.05 is the default stake; tapping its chip is only for the viewer.
   await page.locator('.gs-chips button:enabled').filter((button) => button.textContent === '+0.05')
-    .setTimeout(3000).click();
+    .setTimeout(3000).click().catch(() => undefined);
   await delay(1300);
   await click('.gs-bet:enabled');
-  await page.waitForFunction(() => /Bet placed/.test(document.querySelector('.gs-bet')?.textContent ?? ''), { timeout: 20000 })
+  await page.waitForFunction(() => /Bet placed|Bahis alındı/.test(document.querySelector('.gs-bet')?.textContent ?? ''), { timeout: 20000 })
     .catch(() => console.warn('The bet was not confirmed during the shot'));
 }

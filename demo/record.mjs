@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import puppeteer from 'puppeteer-core';
 import { hasDemoWallet, installDemoWallet, walletBet } from './demo-wallet.mjs';
-import { encode, fps, framesFor, liveUrl, out, scenePath, scenes, seconds, voicePath } from './common.mjs';
+import { lang, encode, fps, framesFor, liveUrl, out, scenePath, scenes, seconds, voicePath } from './common.mjs';
 
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const viewport = { width: 1920, height: 1080, deviceScaleFactor: 1 };
@@ -88,14 +88,14 @@ async function capture(page, id, frames, action) {
 async function freshRound(page) {
   const round = await page.waitForFunction(() => {
     const timer = document.querySelector('.gs-ring')?.getAttribute('aria-label') ?? '';
-    const match = /^Closes in (\d+)s$/.exec(timer);
+    const match = /^(?:Closes in|Kapanış) (\d+)s$/.exec(timer);
     const remaining = Number(match?.[1]);
     const id = document.querySelector('.gs-cam-round')?.textContent?.match(/\d+$/)?.[0];
     // DEMO clips hold their first frame while betting is open, so only the video's presence is required.
     const video = document.querySelector('.gs-stage video');
     return id && remaining >= 18 && remaining <= 40 && video?.readyState >= 2
       && !document.querySelector('.gs-stage .wm') ? id : false;
-  }, { timeout });
+  }, { timeout: 200_000 });
   try {
     return await round.jsonValue();
   } finally {
@@ -154,10 +154,13 @@ async function showLive(page, roundId, duration, requireSlip) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { base: { type: 'string' }, 'browser-url': { type: 'string' } } });
+  const { values } = parseArgs({ options: { base: { type: 'string' }, 'browser-url': { type: 'string' }, only: { type: 'string' } } });
   const base = new URL(values.base ?? liveUrl);
   if (base.searchParams.get('mock') === '1') throw new Error('Use the live app for this DEMO recording');
   const browserURL = values['browser-url'];
+  // --only wallet,replay re-records just those scenes and keeps the others.
+  const only = values.only?.split(',').map((id) => id.trim());
+  const want = (id) => !only || only.includes(id);
   const narration = await scenes();
   const durations = new Map(await Promise.all(narration.filter(({ id }) => recordings.includes(id))
     .map(async ({ id, minSeconds }) => [id, framesFor(minSeconds, await seconds(voicePath(id)))])));
@@ -171,11 +174,11 @@ async function main() {
     await page.setViewport(viewport);
     await page.bringToFront();
     if (hasDemoWallet()) console.log('Demo wallet', await installDemoWallet(page));
-    await page.evaluateOnNewDocument((origin) => {
+    await page.evaluateOnNewDocument((origin, lang) => {
       if (location.origin !== origin) return;
-      localStorage.setItem('crossline-lang', 'en');
+      localStorage.setItem('crossline-lang', lang);
       localStorage.setItem('crossline-theme', 'dark');
-    }, base.origin);
+    }, base.origin, lang);
     const go = async (route, ready) => {
       base.hash = route;
       const response = await page.goto(base.href, { waitUntil: 'domcontentloaded' });
@@ -189,49 +192,63 @@ async function main() {
       await capture(page, id, frames, () => action(frames / fps));
     };
 
-    await go('/', '.hero');
-    await page.waitForSelector('.intro', { hidden: true });
-    await page.evaluate(() => sessionStorage.clear());
-    await shot('intro', async () => { await page.reload({ waitUntil: 'domcontentloaded' }); });
-    await shot('landing', (duration) => scroll(page, null, duration * 1000 - 3500, 1500));
+    if (want('intro') || want('landing')) {
+      await go('/', '.hero');
+      await page.waitForSelector('.intro', { hidden: true });
+      await page.evaluate(() => sessionStorage.clear());
+      if (want('intro')) await shot('intro', async () => { await page.reload({ waitUntil: 'domcontentloaded' }); });
+      if (want('landing')) await shot('landing', (duration) => scroll(page, null, duration * 1000 - 3500, 1500));
+    }
 
-    await go('/live', '.gs');
-    console.log('Waiting for an open devnet round with live video');
-    let roundId = await freshRound(page).catch((error) => { console.warn('No fresh round, recording anyway:', error.message); return ''; });
-    console.log(`Capturing round ${roundId}`);
-    await shot('live');
-    await rm(scenePath('wallet'), { force: true });
-    if (hasDemoWallet()) {
+    let roundId = '';
+    if (want('live') || want('wallet')) await go('/live', '.gs');
+    if (want('live')) {
+      console.log('Waiting for an open devnet round with live video');
+      roundId = await freshRound(page).catch((error) => { console.warn('No fresh round, recording anyway:', error.message); return ''; });
+      console.log(`Capturing round ${roundId}`);
+      await shot('live');
+    }
+    if (want('wallet')) await rm(scenePath('wallet'), { force: true });
+    if (want('wallet') && hasDemoWallet()) {
       console.log('Waiting for the next round for the wallet bet');
       const open = await freshRound(page).then(() => true, (error) => { console.warn('No fresh round, skipping the wallet bet:', error.message); return false; });
       if (open) await shot('wallet', () => walletBet(page).catch((error) => console.warn('Wallet bet:', error.message)));
     }
-    await go('/demo-replay', '.gs');
-    await shot('replay');
+    if (want('replay')) {
+      await go('/demo-replay', '.gs');
+      await shot('replay');
+    }
 
+    if (want('proof')) {
     await go('/rounds', '.round-row');
     if (!roundId) roundId = await page.$eval('.round-row', (a) => (a.getAttribute('href') || '').match(/(\d+)$/)?.[1] || '');
     const row = await page.waitForFunction((id) => Array.from(document.querySelectorAll('.round-row')).some((link) =>
       link.getAttribute('href')?.endsWith(`/rounds/${id}`)
-      && ['Settled', 'Payouts open'].includes(link.querySelector('.phase')?.textContent?.trim())),
+      && ['Settled', 'Payouts open', 'Sonuçlandı', 'Ödemeler açık'].includes(link.querySelector('.phase')?.textContent?.trim())),
     { timeout }, roundId);
     await row.dispose();
     await page.locator(`.round-row[href$="/rounds/${roundId}"]`).click();
     const checks = await page.waitForFunction(() => {
-      const labels = ['Source commitment', 'Evidence SHA-256', 'Vehicle count'];
+      // Source commitment, evidence hash and vehicle count, each with both sides shown (any UI language).
       const displayed = [...document.querySelectorAll('.proof-checks .check')];
-      return labels.every((label) => displayed.some((check) => check.querySelector('dt')?.textContent === label
-        && check.querySelectorAll('dd code').length >= 2));
+      return displayed.filter((check) => check.querySelectorAll('dd code').length >= 2).length >= 3;
     }, { timeout: 30_000 }).catch(() => { console.warn(`Round ${roundId}: proof comparisons did not load; recording the page as it is`); });
     await checks?.dispose();
     await shot('proof', (duration) => scroll(page, '.proof-fields', duration * 1000 - 7500, 5000, 400));
+    }
 
-    await go('/cameras', '.camera-card');
-    await shot('cameras', (duration) => scroll(page, null, duration * 1000 - 3500, 1500));
-    await go('/host', '.host-form');
-    await shot('host');
-    await go('/how', '.trust');
-    await shot('how');
+    if (want('cameras')) {
+      await go('/cameras', '.camera-card');
+      await shot('cameras', (duration) => scroll(page, null, duration * 1000 - 3500, 1500));
+    }
+    if (want('host')) {
+      await go('/host', '.host-form');
+      await shot('host');
+    }
+    if (want('how')) {
+      await go('/how', '.trust');
+      await shot('how');
+    }
   } finally {
     if (browserURL) {
       await page?.close().catch(() => {});
