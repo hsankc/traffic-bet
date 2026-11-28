@@ -132,3 +132,16 @@
 .gs-toast-actions { display: flex; gap: 8px; margin-top: 10px; }
 .gs-toast-link { padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px; background: rgba(255, 255, 255, .06); color: #f4efe3; font-size: .78rem; font-weight: 700; text-decoration: none; cursor: pointer; transition: border-color .2s ease, background .2s ease; }
 .gs-toast-link:hover { border-color: var(--accent-bright); background: rgba(255, 255, 255, .12); }
+
+/* Crossline bumper between rounds (logo animation + title) */
+.gs-bumper { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: radial-gradient(circle at 50% 42%, rgba(40, 31, 12, .94), rgba(6, 6, 6, .97) 70%); animation: gs-bumper-in .35s ease both; }
+.gs-bumper-inner { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.gs-bumper .intro-mark { width: clamp(84px, 16cqw, 150px); }
+.gs-bumper-word { color: #f5efe2; font-size: clamp(1.5rem, 4.6cqw, 2.6rem); font-weight: 780; letter-spacing: -.045em; opacity: 0; transform: translateY(8px); animation: intro-in .6s 1.05s ease forwards; }
+.gs-bumper-word b { color: var(--accent-bright); }
+.gs-bumper-title { color: var(--accent-bright); font-size: clamp(.8rem, 1.8cqw, 1.05rem); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: 0; transform: translateY(8px); animation: intro-in .5s 1.35s ease forwards; }
+.gs-bumper-sub { color: #cfc6b4; font-size: clamp(.75rem, 1.5cqw, .9rem); opacity: 0; transform: translateY(8px); animation: intro-in .5s 1.5s ease forwards; }
+.gs-bumper::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--accent-bright), transparent); animation: gs-bumper-sweep 1.4s ease-in-out infinite; }
+@keyframes gs-bumper-in { from { opacity: 0; transform: scale(1.03); } }
+@keyframes gs-bumper-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .gs-bumper, .gs-bumper::after { animation: none; } .gs-bumper-word, .gs-bumper-title, .gs-bumper-sub { opacity: 1; transform: none; animation: none; } }

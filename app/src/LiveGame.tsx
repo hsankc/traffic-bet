@@ -18,6 +18,7 @@ import { GameScreen, type GameBet, type GameRound, type Outcome } from './GameSc
 import { LivePlayer } from './LivePlayer';
 import { useEvidence, useWorldClips } from './media';
 import { Replay } from './Replay';
+import { RoundBumper } from './RoundBumper';
 import { isNearby } from './geo';
 import { WorldTransition } from './WorldTransition';
 import { walletClient } from './wallet-client';
@@ -151,6 +152,7 @@ function RoundToast({ round, mine }: { round: Round; mine?: Bet | null }) {
 
 export function LiveGame() {
   const t = useT();
+  const g = gameText[usePrefs().lang];
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now() / 1000), 500);
@@ -187,6 +189,14 @@ export function LiveGame() {
   }, [prevKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const toastRound = toast && now < toast.until + 6 && prev?.data.id.toString() === toast.id ? prev : undefined;
   const shownRound = round && round.status !== RoundStatus.Open ? current : toastRound;
+  // Crossline bumper for a new round: after the last result has had its seconds, before the map flies.
+  const currentId = current?.data.id.toString();
+  const [intro, setIntro] = useState<{ id: string; start: number }>();
+  useEffect(() => {
+    if (!currentId || intro?.id === currentId || toastRound) return;
+    setIntro({ id: currentId, start: Date.now() / 1000 });
+  }, [currentId, Boolean(toastRound)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const introOn = Boolean(intro && intro.id === currentId && now - intro.start < 2.6);
   const myBet = useMyBet(shownRound?.address, owner);
   // A bet (or its error) belongs to one round: clear it when the next round opens.
   const roundKey = current?.address;
@@ -263,7 +273,7 @@ export function LiveGame() {
       {clip && !hidden ? <Replay clip={clip} overlay={evidence.data} startsAt={Number(round.betsCloseAt)} endsAt={Number(round.windowEndAt)} preview />
         : stream && !hidden ? <LivePlayer camera={stream} bare /> : <div className="poster">{hidden ? t('live.feedHidden') : t('live.feedUnavailable')}</div>}
       {/* The map flies to the new camera once the last result has had its few seconds. */}
-      {transition && place && !toastRound && (
+      {transition && place && !toastRound && !introOn && (
         <WorldTransition
           key={transition.to.id}
           from={transition.from}
@@ -272,6 +282,13 @@ export function LiveGame() {
         />
       )}
       {shownRound && <RoundToast round={shownRound.data} mine={myBet.data} />}
+      {introOn && !toastRound && round.status === RoundStatus.Open && (
+        <RoundBumper key={`start-${currentId}`} title={fill(g.roundStart, { id: currentId ?? '' })}
+          subtitle={hidden ? t('live.hiddenTitle') : spot ? `${spot.city} · ${spot.country}` : undefined} />
+      )}
+      {phase.phase === 'waiting' && round.status === RoundStatus.Open && (
+        <RoundBumper key={`end-${currentId}`} title={g.counted} subtitle={g.settling} />
+      )}
     </GameScreen>
     <InlineError error={tx.error} fallback="wallet.transactionError" />
     </>
