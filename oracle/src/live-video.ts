@@ -27,7 +27,7 @@ import { VIDEO_FPS, videoFrames } from './live-video-frames.ts';
 import { publishFiles, readEvidenceFile, syncEvidence } from './publish.ts';
 import { addResult, parseStats, statsPath } from './stats.ts';
 
-const BET_SECS = numArg('bet-secs', 22);
+const BET_SECS = numArg('bet-secs', 45);
 const COUNT_SECS = numArg('count-secs', 30);
 const RANGE_WIDTH = numArg('range-width', 1);
 const MAX_ROUNDS = numArg('rounds', 0); // 0 = run forever
