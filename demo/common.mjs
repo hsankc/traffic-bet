@@ -41,5 +41,6 @@ export async function seconds(file) {
   return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
 }
 
-// FFmpeg reports hundredths of a second. Allow for its rounding before snapping to frames.
-export const framesFor = (minimum, voice) => Math.ceil(Math.max(minimum, voice + 0.005) * fps);
+// Each scene runs at least its narration plus room for the cross-fade into the next scene.
+export const TRANSITION = 0.5;
+export const framesFor = (minimum, voice) => Math.ceil(Math.max(minimum, voice + TRANSITION + 0.3) * fps);

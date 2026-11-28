@@ -16,8 +16,18 @@
   },
   {
     "id": "live",
-    "text": "Under means below the posted range. Range includes both endpoints. Over means above it. The three outcomes have pari-mutuel pools held in program-owned escrow. I'll show the Range slip with a stake of zero point zero five test SOL. Once betting closes, the oracle has thirty seconds of live video to count. It samples frames and uses an AI detector to find vehicles. The tracker follows each vehicle from frame to frame and adds one when it crosses the gold counting line. The display updates as traffic moves through the frame. After counting, the oracle submits the final count and the evidence hash to Solana. The program compares the count with the posted range and determines the winning outcome. Winners share the pool in proportion to their stakes, after any fee. The next round opens on another camera.",
-    "minSeconds": 60
+    "text": "Under means below the posted range, Range includes both ends, and Over means above it. Each outcome has its own pari-mutuel pool, held in a program-owned escrow on Solana.",
+    "minSeconds": 14
+  },
+  {
+    "id": "wallet",
+    "text": "To play, connect a Solana wallet, pick Range, choose a stake and place the bet. It confirms on devnet in about a second, and the bet appears in the live feed.",
+    "minSeconds": 14
+  },
+  {
+    "id": "replay",
+    "text": "After betting closes, the oracle counts thirty seconds of video. This recorded daytime replay shows how. An AI detector finds each vehicle, a tracker follows it, and the counter adds one when it crosses the gold line. Five vehicles cross, so Range wins. The oracle posts the count and its evidence hash to Solana, and winners share the pool.",
+    "minSeconds": 24
   },
   {
     "id": "proof",

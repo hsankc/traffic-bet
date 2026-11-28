@@ -5,10 +5,15 @@ import { demo, run, scenes, seconds, voicePath } from './common.mjs';
 
 const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent';
 
+// GEMINI_API_KEY, then GEMINI_API_KEY_2, _3 ... as fallbacks when a key hits its daily quota.
+const keysOf = (env) => Object.entries(env).filter(([name, value]) => /^GEMINI_API_KEY(_\d+)?$/.test(name) && value?.trim())
+  .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true })).map(([, value]) => value.trim());
+
 async function apiKey() {
-  if (process.env.GEMINI_API_KEY?.trim()) return process.env.GEMINI_API_KEY.trim();
+  if (keysOf(process.env).length) return keysOf(process.env);
   try {
-    return parseEnv(await readFile(path.join(demo, '..', '.env'), 'utf8')).GEMINI_API_KEY?.trim();
+    const keys = keysOf(parseEnv(await readFile(path.join(demo, '..', '.env'), 'utf8')));
+    return keys.length ? keys : undefined;
   } catch (error) {
     if (error.code === 'ENOENT') return undefined;
     throw new Error('Could not read the repository .env file');
@@ -33,7 +38,21 @@ function wav(pcm) {
   return Buffer.concat([header, pcm]);
 }
 
-async function gemini(text, key, voiceName) {
+async function gemini(text, keys, voiceName) {
+  for (const [index, key] of keys.entries()) {
+    try {
+      const take = await geminiWith(text, key, voiceName);
+      await new Promise((resolve) => setTimeout(resolve, 11_000)); // stay under the free-tier per-minute limit
+      return take;
+    } catch (error) {
+      if (index === keys.length - 1 || !/HTTP (401|403|429)$/.test(error.message)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      console.warn(`Gemini key ${index + 1}: ${error.message}, trying the next key`);
+    }
+  }
+}
+
+async function geminiWith(text, key, voiceName) {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -94,9 +113,11 @@ async function main() {
     try {
       // Synthesize the whole take before writing it so fallback uses one voice throughout.
       const takes = [];
-      for (const { id, text } of narration) {
+      for (const [index, { id, text }] of narration.entries()) {
         console.log(`Synthesizing ${id} with Gemini`);
-        takes.push(await gemini(text, key, values.voice));
+        // Rotate the starting key so each key stays under its per-minute limit.
+        const turn = index % key.length;
+        takes.push(await gemini(text, [...key.slice(turn), ...key.slice(0, turn)], values.voice));
       }
       for (const [index, { id }] of narration.entries()) await writeFile(voicePath(id), takes[index]);
     } catch (error) {

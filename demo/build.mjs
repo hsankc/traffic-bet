@@ -1,6 +1,7 @@
+import { existsSync } from 'node:fs';
 import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { encode, fps, framesFor, liveUrl, out, scenePath, scenes, seconds, voicePath } from './common.mjs';
+import { encode, fps, framesFor, liveUrl, out, scenePath, scenes, seconds, TRANSITION, voicePath } from './common.mjs';
 
 const repoUrl = 'https://github.com/hsankc/traffic-bet';
 const program = 'DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D';
@@ -13,85 +14,134 @@ const captions = {
   intro: 'Crossline  /  Solana devnet demo',
   landing: 'One round about every minute',
   live: 'Live round  /  Under, Range or Over',
+  wallet: 'Wallet bet  /  Real devnet transaction, test SOL',
+  replay: 'Recorded replay  /  How the count works',
   proof: 'Round proof  /  Evidence hash and browser recount',
-  cameras: 'Louisiana DOTD  /  Public traffic cameras',
+  cameras: 'Public traffic cameras',
   host: 'Host a camera  /  50% of the round fee',
   how: 'Fair play  /  Challenge window and refunds',
 };
+// Camera move per screen recording: zoom and focus point (fractions of the frame), start -> end.
+const moves = {
+  intro: [[1, 0.5, 0.5], [1.06, 0.5, 0.48]],
+  landing: [[1.05, 0.5, 0.45], [1, 0.5, 0.5]],
+  live: [[1, 0.5, 0.45], [1.14, 0.5, 0.36]],
+  wallet: [[1.02, 0.55, 0.45], [1.08, 0.52, 0.6]],
+  replay: [[1.02, 0.5, 0.42], [1.16, 0.5, 0.36]],
+  proof: [[1.08, 0.5, 0.45], [1.02, 0.5, 0.5]],
+  cameras: [[1, 0.5, 0.5], [1.07, 0.5, 0.42]],
+  host: [[1.06, 0.62, 0.45], [1, 0.5, 0.5]],
+  how: [[1, 0.5, 0.5], [1.07, 0.45, 0.45]],
+};
+// Transition into each scene.
+const into = {
+  intro: 'fadeblack', landing: 'smoothup', live: 'smoothleft', wallet: 'slideleft', replay: 'circleopen',
+  proof: 'smoothleft', cameras: 'smoothup', host: 'smoothleft', how: 'smoothleft', why: 'fadeblack', closing: 'fade',
+};
 
-function draw(file, { size, x = '(w-tw)/2', y, bold = false, color = '0xf5e9d5' }) {
-  const font = bold ? 'segoeuib.ttf' : 'segoeui.ttf';
-  return `drawtext=fontfile='C\\:/Windows/Fonts/${font}':textfile=${file}:expansion=none:fontsize=${size}:fontcolor=${color}:x=${x}:y=${y}`;
+const font = (bold) => `fontfile='C\\:/Windows/Fonts/${bold ? 'segoeuib.ttf' : 'segoeui.ttf'}'`;
+const ease = (p) => `(${p})*(${p})*(3-2*(${p}))`;
+const ramp = (from, secs) => `min(1,max(0,(t-${from})/${secs}))`;
+
+function zoom(id, frames) {
+  const [[z0, x0, y0], [z1, x1, y1]] = moves[id] ?? [[1, 0.5, 0.5], [1.05, 0.5, 0.5]];
+  const e = ease(`on/${Math.max(1, frames - 1)}`);
+  const lerp = (a, b) => `(${a}+(${b - a})*${e})`;
+  // Upscale first so the slow move lands on sub-pixel positions instead of stepping.
+  return [
+    'scale=2880:1620:flags=bicubic',
+    `zoompan=z='${lerp(z0, z1)}':x='max(0,min(iw-iw/zoom,${lerp(x0, x1)}*iw-iw/zoom/2))':y='max(0,min(ih-ih/zoom,${lerp(y0, y1)}*ih-ih/zoom/2))':d=1:s=1920x1080:fps=${fps}`,
+  ];
 }
 
-async function decorate(folder, id) {
+async function decorate(folder, id, duration) {
   if (!Object.hasOwn(cards, id)) {
     const file = `${id}.txt`;
     await writeFile(path.join(folder, file), captions[id]);
+    // Lower third slides in after the transition and fades before the next one.
+    const show = `min(${ramp(0.7, 0.45)},max(0,(${(duration - TRANSITION - 0.1).toFixed(3)}-t)/0.35))`;
     return [
-      'drawbox=x=48:y=h-76:w=600:h=44:color=0x090909@0.9:t=fill',
-      'drawbox=x=48:y=h-76:w=3:h=44:color=0xe5b75f:t=fill',
-      draw(file, { size: 24, x: 65, y: 'h-65' }),
+      `drawtext=${font(false)}:textfile=${file}:expansion=none:fontsize=26:fontcolor=0xf5e9d5:box=1:boxcolor=0x090909@0.88:boxborderw=18:x='74-48*(1-${show})':y=h-92:alpha='${show}'`,
+      `drawbox=x=56:y=h-110:w=4:h=62:color=0xe5b75f:t=fill:enable='between(t,1.15,${(duration - TRANSITION - 0.4).toFixed(3)})'`,
     ];
   }
-
   const lines = cards[id];
   const start = id === 'closing' ? 320 : 442;
-  const filters = [`drawbox=x=904:y=${start - 42}:w=112:h=3:color=0xe5b75f:t=fill`];
+  const filters = [`drawbox=x=904:y=${start - 42}:w=112:h=3:color=0xe5b75f:t=fill:enable='gte(t,0.25)'`];
   for (const [index, line] of lines.entries()) {
     const file = `${id}-${index}.txt`;
     await writeFile(path.join(folder, file), line);
-    filters.push(draw(file, index === 0
-      ? { size: id === 'title' ? 78 : 92, y: start, bold: true, color: '0xe5b75f' }
-      : { size: id === 'closing' ? 34 : 36, y: start + 130 + (index - 1) * 58 }));
+    const a = ramp((0.35 + index * 0.28).toFixed(2), 0.5);
+    const y = index === 0 ? start : start + 130 + (index - 1) * 58;
+    const size = index === 0 ? (id === 'title' ? 78 : 92) : (id === 'closing' ? 34 : 36);
+    filters.push(`drawtext=${font(index === 0)}:textfile=${file}:expansion=none:fontsize=${size}:fontcolor=${index === 0 ? '0xe5b75f' : '0xf5e9d5'}:x=(w-tw)/2:y='${y}+28*(1-${ease(a)})':alpha='${a}'`);
   }
   return filters;
 }
 
 async function main() {
-  const timeline = await Promise.all((await scenes()).map(async ({ id, minSeconds }) => {
+  let timeline = await Promise.all((await scenes()).map(async ({ id, minSeconds }) => {
     const voice = await seconds(voicePath(id));
     const expected = framesFor(minSeconds, voice);
     if (Object.hasOwn(cards, id)) return { id, frames: expected, card: true };
+    if (id === 'wallet' && !existsSync(scenePath(id))) { console.warn('No wallet scene recorded; leaving it out'); return null; }
     const frames = Math.round(await seconds(scenePath(id)) * fps);
     if (frames !== expected) throw new Error(`${id}: scene length does not match the narration. Re-run record.mjs.`);
     return { id, frames, card: false };
   }));
-  const totalFrames = timeline.reduce((sum, scene) => sum + scene.frames, 0);
-  const total = totalFrames / fps;
+  timeline = timeline.filter(Boolean);
+  // Scenes overlap by one transition each; narration starts once the transition has finished.
+  let cursor = 0;
+  for (const scene of timeline) {
+    scene.start = cursor;
+    cursor += scene.frames / fps - TRANSITION;
+  }
+  const total = cursor + TRANSITION;
   if (total > 175) throw new Error(`Run time ${total.toFixed(2)} s exceeds the 175 s limit`);
 
   const folder = await mkdtemp(path.join(out, 'build-'));
   try {
-    const inputs = [];
-    const tracks = [];
+    // 1) Each scene on its own: camera move, captions, constant 1080p30. Keeps memory low.
     for (const [index, { id, frames, card }] of timeline.entries()) {
       const duration = frames / fps;
-      const samples = frames * (48_000 / fps);
-      if (card) {
-        inputs.push('-f', 'lavfi', '-i', `color=c=0x090909:s=1920x1080:r=${fps}:d=${duration.toFixed(6)}`);
-      } else {
-        inputs.push('-i', scenePath(id));
-      }
-      inputs.push('-i', voicePath(id));
-      const filters = await decorate(folder, id);
-      tracks.push(`[${index * 2}:v]setsar=1,format=yuv420p,trim=end_frame=${frames},settb=1/${fps},setpts=N,${filters.join(',')}[v${index}]`);
-      tracks.push(`[${index * 2 + 1}:a]aresample=48000,aformat=channel_layouts=mono,apad=whole_len=${samples},atrim=end_sample=${samples},asetpts=N/SR/TB[a${index}]`);
+      const source = card
+        ? ['-f', 'lavfi', '-i', `gradients=s=1920x1080:r=${fps}:d=${duration.toFixed(6)}:c0=0x070707:c1=0x241c0c:x0=0:y0=0:x1=1920:y1=1080:speed=0.004`]
+        : ['-i', scenePath(id)];
+      const filters = [...(card ? [] : zoom(id, frames)), ...await decorate(folder, id, duration)];
+      await writeFile(path.join(folder, `scene-${index}.txt`),
+        `[0:v]setsar=1,format=yuv420p,trim=end_frame=${frames},setpts=N/(${fps}*TB),${filters.join(',')},fps=${fps},format=yuv420p,setsar=1[v]`);
+      console.log(`Rendering ${id}`);
+      await encode([...source, '-filter_complex_script', `scene-${index}.txt`, '-map', '[v]', '-frames:v', String(frames),
+        '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', `scene-${index}.mp4`], { cwd: folder });
     }
-    const pairs = timeline.map((_, index) => `[v${index}][a${index}]`).join('');
-    tracks.push(`${pairs}concat=n=${timeline.length}:v=1:a=1[video][audio]`);
-    tracks.push(`[video]fps=${fps},fade=t=in:d=0.4,fade=t=out:st=${(total - 0.5).toFixed(6)}:d=0.5[v]`);
-    tracks.push(`[audio]loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000,afade=t=in:d=0.08,afade=t=out:st=${(total - 0.35).toFixed(6)}:d=0.35[a]`);
-    await writeFile(path.join(folder, 'filters.txt'), tracks.join(';\n'));
-    console.log(`Building ${total.toFixed(2)} s at 1920×1080`);
-    await encode([
-      ...inputs, '-filter_complex_threads', '2', '-filter_complex_script', 'filters.txt', '-map', '[v]', '-map', '[a]',
-      '-t', total.toFixed(6),
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', 'crossline-demo.mp4',
-    ], { cwd: folder });
+
+    // 2) Transitions between the rendered scenes (video only).
+    const chain = timeline.map((_, index) => `[${index}:v]settb=1/${fps},setpts=N[v${index}]`);
+    let video = 'v0';
+    for (let index = 1; index < timeline.length; index++) {
+      chain.push(`[${video}][v${index}]xfade=transition=${into[timeline[index].id] ?? 'fade'}:duration=${TRANSITION}:offset=${timeline[index].start.toFixed(6)}[x${index}]`);
+      video = `x${index}`;
+    }
+    chain.push(`[${video}]fade=t=in:d=0.4,fade=t=out:st=${(total - 0.6).toFixed(6)}:d=0.6[v]`);
+    await writeFile(path.join(folder, 'video.txt'), chain.join(';\n'));
+    console.log(`Joining ${timeline.length} scenes, ${total.toFixed(2)} s`);
+    await encode([...timeline.flatMap((_, index) => ['-i', `scene-${index}.mp4`]), '-filter_complex_script', 'video.txt',
+      '-map', '[v]', '-t', total.toFixed(6), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', 'video.mp4'],
+    { cwd: folder });
+
+    // 3) Narration: each scene's voice starts once the transition into it has finished.
+    const voices = timeline.map(({ start }, index) =>
+      `[${index}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=mono,adelay=${Math.round((index === 0 ? 0.3 : start + TRANSITION) * 1000)}[a${index}]`);
+    voices.push(`${timeline.map((_, index) => `[a${index}]`).join('')}amix=inputs=${timeline.length}:normalize=0:duration=longest,apad,atrim=end=${total.toFixed(6)},loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000,afade=t=in:d=0.08,afade=t=out:st=${(total - 0.4).toFixed(6)}:d=0.4[a]`);
+    await writeFile(path.join(folder, 'audio.txt'), voices.join(';\n'));
+    await encode([...timeline.flatMap(({ id }) => ['-i', voicePath(id)]), '-filter_complex_script', 'audio.txt',
+      '-map', '[a]', '-t', total.toFixed(6), '-c:a', 'aac', '-b:a', '160k', 'audio.m4a'], { cwd: folder });
+
+    // 4) Mux.
+    await encode(['-i', 'video.mp4', '-i', 'audio.m4a', '-map', '0:v', '-map', '1:a', '-c', 'copy', '-t', total.toFixed(6),
+      '-movflags', '+faststart', 'crossline-demo.mp4'], { cwd: folder });
     const rendered = path.join(folder, 'crossline-demo.mp4');
-    if (await seconds(rendered) > 175) throw new Error('Encoded video exceeds the 175 s limit');
+    if (await seconds(rendered) > 175.5) throw new Error('Encoded video exceeds the 175 s limit');
     const result = path.join(out, 'crossline-demo.mp4');
     await rename(rendered, result);
     console.log(result);

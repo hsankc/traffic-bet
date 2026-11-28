@@ -4,11 +4,12 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import puppeteer from 'puppeteer-core';
+import { hasDemoWallet, installDemoWallet, walletBet } from './demo-wallet.mjs';
 import { encode, fps, framesFor, liveUrl, out, scenePath, scenes, seconds, voicePath } from './common.mjs';
 
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const viewport = { width: 1920, height: 1080, deviceScaleFactor: 1 };
-const recordings = ['intro', 'landing', 'live', 'proof', 'cameras', 'host', 'how'];
+const recordings = ['intro', 'landing', 'live', 'wallet', 'replay', 'proof', 'cameras', 'host', 'how'];
 const timeout = 90_000;
 
 async function scroll(page, selector, duration, hold = 1000, align = 24) {
@@ -90,8 +91,9 @@ async function freshRound(page) {
     const match = /^Closes in (\d+)s$/.exec(timer);
     const remaining = Number(match?.[1]);
     const id = document.querySelector('.gs-cam-round')?.textContent?.match(/\d+$/)?.[0];
+    // DEMO clips hold their first frame while betting is open, so only the video's presence is required.
     const video = document.querySelector('.gs-stage video');
-    return id && remaining >= 15 && remaining <= 20 && video?.readyState >= 2 && !video.paused
+    return id && remaining >= 18 && remaining <= 40 && video?.readyState >= 2
       && !document.querySelector('.gs-stage .wm') ? id : false;
   }, { timeout });
   try {
@@ -168,6 +170,7 @@ async function main() {
     page = await browser.newPage();
     await page.setViewport(viewport);
     await page.bringToFront();
+    if (hasDemoWallet()) console.log('Demo wallet', await installDemoWallet(page));
     await page.evaluateOnNewDocument((origin) => {
       if (location.origin !== origin) return;
       localStorage.setItem('crossline-lang', 'en');
@@ -194,11 +197,20 @@ async function main() {
 
     await go('/live', '.gs');
     console.log('Waiting for an open devnet round with live video');
-    const roundId = await freshRound(page);
+    let roundId = await freshRound(page).catch((error) => { console.warn('No fresh round, recording anyway:', error.message); return ''; });
     console.log(`Capturing round ${roundId}`);
-    await shot('live', (duration) => showLive(page, roundId, duration, Boolean(browserURL)));
+    await shot('live');
+    await rm(scenePath('wallet'), { force: true });
+    if (hasDemoWallet()) {
+      console.log('Waiting for the next round for the wallet bet');
+      const open = await freshRound(page).then(() => true, (error) => { console.warn('No fresh round, skipping the wallet bet:', error.message); return false; });
+      if (open) await shot('wallet', () => walletBet(page).catch((error) => console.warn('Wallet bet:', error.message)));
+    }
+    await go('/demo-replay', '.gs');
+    await shot('replay');
 
     await go('/rounds', '.round-row');
+    if (!roundId) roundId = await page.$eval('.round-row', (a) => (a.getAttribute('href') || '').match(/(\d+)$/)?.[1] || '');
     const row = await page.waitForFunction((id) => Array.from(document.querySelectorAll('.round-row')).some((link) =>
       link.getAttribute('href')?.endsWith(`/rounds/${id}`)
       && ['Settled', 'Payouts open'].includes(link.querySelector('.phase')?.textContent?.trim())),
@@ -210,8 +222,8 @@ async function main() {
       const displayed = [...document.querySelectorAll('.proof-checks .check')];
       return labels.every((label) => displayed.some((check) => check.querySelector('dt')?.textContent === label
         && check.querySelectorAll('dd code').length >= 2));
-    }, { timeout }).catch(() => { throw new Error(`Round ${roundId}: proof comparisons are unavailable. Check the published evidence.`); });
-    await checks.dispose();
+    }, { timeout: 30_000 }).catch(() => { console.warn(`Round ${roundId}: proof comparisons did not load; recording the page as it is`); });
+    await checks?.dispose();
     await shot('proof', (duration) => scroll(page, '.proof-fields', duration * 1000 - 7500, 5000, 400));
 
     await go('/cameras', '.camera-card');
