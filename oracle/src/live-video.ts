@@ -111,15 +111,17 @@ function startSshTunnel() {
   const launch = () => {
     const child = spawn('ssh', ['-o', 'StrictHostKeyChecking=accept-new', '-o', 'ServerAliveInterval=20', '-o', 'ExitOnForwardFailure=yes',
       '-R', `80:127.0.0.1:${PORT}`, 'nokey@localhost.run'], { stdio: ['ignore', 'pipe', 'pipe'] });
-    let announced = false;
+    let current: string | undefined;
     let buffer = '';
     const onData = (chunk: string) => {
       // The URL sits at the start of a ~8 KB chunk (QR code follows): scan before trimming.
-      const url = /https:\/\/[a-z0-9.-]+\.lhr\.life/.exec(buffer + chunk)?.[0];
+      // localhost.run rotates the domain now and then and prints the new one: always take the latest.
+      const matches = [...(buffer + chunk).matchAll(/https:\/\/[a-z0-9.-]+\.lhr\.life/g)];
+      const url = matches.at(-1)?.[0];
       buffer = (buffer + chunk).slice(-2000);
       if (process.env.TUNNEL_DEBUG) log(`tunnel output: ${JSON.stringify(chunk.slice(0, 300))}`);
-      if (!url || announced) return;
-      announced = true;
+      if (!url || url === current) return;
+      current = url;
       log(`tunnel up: ${url} (only /events and /state, read-only)`);
       void publishFiles([{ path: 'live/endpoint.json', data: JSON.stringify({ sse: `${url}/events`, updatedAt: nowSecs() }) }],
         { message: 'Update live count endpoint' }).catch(error => log(`endpoint publish failed: ${(error as Error).message.slice(0, 80)}`));
@@ -127,7 +129,22 @@ function startSshTunnel() {
     child.stdout.setEncoding('utf8').on('data', onData);
     child.stderr.setEncoding('utf8').on('data', onData);
     child.on('error', error => log(`tunnel: ${error.message}`));
+    // A tunnel can die silently while ssh stays connected ("no tunnel", HTTP 502): restart it for a fresh address.
+    let misses = 0;
+    const watchdog = setInterval(() => {
+      if (!current) return;
+      fetch(`${current}/state`, { signal: AbortSignal.timeout(10_000) })
+        .then(response => { misses = response.ok ? 0 : misses + 1; })
+        .catch(() => { misses += 1; })
+        .finally(() => {
+          if (misses >= 2) {
+            log(`tunnel ${current} stopped answering, restarting it`);
+            child.kill();
+          }
+        });
+    }, 45_000);
     child.on('close', code => {
+      clearInterval(watchdog);
       log(`ssh tunnel stopped (${code}), restarting in 5 s`);
       setTimeout(launch, 5000);
     });
