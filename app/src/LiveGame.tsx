@@ -159,7 +159,7 @@ export function LiveGame() {
     ...phase,
     pools: { under: toSol(round.poolUnder), range: toSol(round.poolRange), over: toSol(round.poolOver) },
     bettors: round.bettors,
-    liveCount: liveCount ?? (phase.phase === 'counting' ? 0 : undefined),
+    liveCount,
     result: settled && round.winningSide.__option === 'Some' ? { count: round.count, outcome: OUTCOME_OF[round.winningSide.value] } : undefined,
   };
 

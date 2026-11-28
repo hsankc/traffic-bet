@@ -1,7 +1,7 @@
-import { getBase64Decoder, getBase64Encoder, type Address, type Base64EncodedBytes } from '@solana/kit';
+import { fetchEncodedAccounts, getBase64Decoder, getBase64Encoder, type Address, type Base64EncodedBytes } from '@solana/kit';
 import useSWR from 'swr';
 import {
-  bytesToHex, fetchAllMaybeRound, fetchMaybeBet, fetchMaybeCamera, fetchMaybeConfig, fetchMaybeRound,
+  bytesToHex, decodeRound, fetchAllMaybeRound, fetchMaybeBet, fetchMaybeCamera, fetchMaybeConfig, fetchMaybeRound,
   findBetPda, findConfigPda, findRoundPda, getBetDecoder, getBetDiscriminatorBytes, getBetSize,
   getCameraDecoder, getCameraDiscriminatorBytes,
 } from '../../client/src/index';
@@ -55,8 +55,13 @@ async function loadRounds() {
   const addresses = await Promise.all(Array.from(
     { length: Number(count > 48n ? 48n : count) }, (_, index) => findRoundPda(count - BigInt(index + 1)),
   ));
-  const accounts = addresses.length ? await fetchAllMaybeRound(rpc, addresses, confirmed) : [];
-  return { config: config.data, rounds: accounts.flatMap(account => account.exists ? [account] : []) };
+  // Decode one by one: accounts created before the v3 upgrade have the old layout and are skipped.
+  const encoded = addresses.length ? await fetchEncodedAccounts(rpc, addresses, confirmed) : [];
+  const accounts = encoded.flatMap(account => {
+    if (!account.exists) return [];
+    try { return [decodeRound(account)]; } catch { return []; }
+  });
+  return { config: config.data, rounds: accounts };
 }
 
 export function useRounds() {
