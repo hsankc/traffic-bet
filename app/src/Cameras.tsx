@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
 import { CameraStatus, type Camera } from '../../client/src/index';
+import { trafficStreams, type TrafficStream } from '../../client/src/live-video';
+import './pages.css';
 import { cameraCountry, locationLabel } from './geo';
 import { clipUrl, useCameraDirectory, type Clip } from './media';
 import { formatSol } from './round';
@@ -39,8 +42,59 @@ export function CameraStatusPill({ status }: { status: CameraStatus }) {
   return <span className="phase">{t(`cameras.status.${CameraStatus[status]}` as MessageKey)}</span>;
 }
 
+// Thumbnails load one at a time: every live stream is a full player and devnet-sized pages should stay light.
+let thumbQueue: Promise<void> = Promise.resolve();
+
+/** First frame of a live HLS camera, loaded only when the card scrolls into view, then released. */
+function LiveThumb({ stream }: { stream: TrafficStream }) {
+  const box = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let hls: { destroy(): void } | undefined;
+    let timer: number | undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      thumbQueue = thumbQueue.then(() => new Promise<void>((resolve) => void import('hls.js').then(({ default: Hls }) => {
+        const v = video.current;
+        if (!v) { resolve(); return; }
+        const fallback = window.setTimeout(resolve, 8000);
+        const done = () => { window.clearTimeout(fallback); setReady(true); v.pause(); timer = window.setTimeout(() => { hls?.destroy(); resolve(); }, 400); };
+        if (Hls.isSupported()) {
+          const instance = new Hls({ maxBufferLength: 2, startLevel: 0 });
+          hls = instance;
+          instance.loadSource(stream.hlsUrl);
+          instance.attachMedia(v);
+          v.addEventListener('loadeddata', done, { once: true });
+          void v.play().catch(() => undefined);
+        } else {
+          v.src = stream.hlsUrl;
+          v.addEventListener('loadeddata', done, { once: true });
+        }
+      })));
+    }, { rootMargin: '120px' });
+    observer.observe(el);
+    return () => { observer.disconnect(); window.clearTimeout(timer); hls?.destroy(); };
+  }, [stream.hlsUrl]);
+  return (
+    <div className={ready ? 'camera-live ready' : 'camera-live'} ref={box}>
+      <video ref={video} muted playsInline aria-label={stream.title} />
+      <span className="camera-pulse"><i /> LIVE</span>
+    </div>
+  );
+}
+
+function localTime(tz: string, lang: string) {
+  try { return new Intl.DateTimeFormat(lang, { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()); } catch { return ''; }
+}
+
 function CameraCard({ camera, clip, hidden }: { camera: Camera; clip?: Clip; hidden: boolean }) {
   const t = useT();
+  const { lang } = usePrefs();
+  const stream = trafficStreams.find(entry => entry.name === camera.name);
   if (hidden) return (
     <li className="panel camera-card camera-hidden">
       <div className="poster">{t('live.feedHidden')}</div>
@@ -50,11 +104,16 @@ function CameraCard({ camera, clip, hidden }: { camera: Camera; clip?: Clip; hid
   const country = cameraCountry(camera.country);
   return (
     <li className="panel camera-card">
-      {clip ? <video className="camera-thumb" src={`${clipUrl(clip)}#t=0.001`} preload="metadata" muted playsInline aria-label={clipTitle(clip, t)} />
-        : <div className="poster">{t('cameras.notOnboarded')}</div>}
+      {stream ? <LiveThumb stream={stream} />
+        : clip ? <video className="camera-thumb" src={`${clipUrl(clip)}#t=0.001`} preload="metadata" muted playsInline aria-label={clipTitle(clip, t)} />
+          : <div className="poster">{t('cameras.notOnboarded')}</div>}
       <div className="camera-body">
-        <div className="camera-heading"><h2>{camera.name}</h2><CameraStatusPill status={camera.status} /></div>
-        <p className="muted">{country === 'XX' ? t('cameras.undisclosed') : locationLabel(clip?.city, country)}</p>
+        <div className="camera-heading"><h2>{stream?.title ?? camera.name}</h2><CameraStatusPill status={camera.status} /></div>
+        <p className="muted camera-place">
+          {stream ? `${stream.city} · ${stream.country}` : country === 'XX' ? t('cameras.undisclosed') : locationLabel(clip?.city, country)}
+          {stream && <span className="camera-clock">{localTime(stream.tz, lang)}</span>}
+        </p>
+        {stream && <p className="muted small">{stream.attribution}</p>}
         <CameraStats camera={camera} />
       </div>
     </li>
@@ -71,7 +130,7 @@ export function Cameras() {
       <InlineError error={catalogError} />
       <FairPlayNotice count={rows.filter(row => row.hidden).length} />
       {rows.length ? <ul className="camera-grid">
-        {rows.map(({ publicKey, data, clip, hidden }) => <CameraCard key={publicKey} camera={data} clip={clip} hidden={hidden} />)}
+        {[...rows].sort((a, b) => Number(trafficStreams.some(x => x.name === b.data.name)) - Number(trafficStreams.some(x => x.name === a.data.name))).map(({ publicKey, data, clip, hidden }) => <CameraCard key={publicKey} camera={data} clip={clip} hidden={hidden} />)}
       </ul> : <p className="panel empty">{isLoading ? t('cameras.loading') : cameraError ? t('cameras.unavailable') : t('cameras.empty')}</p>}
     </>
   );
