@@ -415,19 +415,19 @@
     "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
     "sourceUrl": "https://cctv.jogjakota.go.id/",
     "zone": {
-      "axis": "x",
-      "pos": 0.258,
+      "axis": "y",
+      "pos": 0.429,
       "roi": [
-        0.109,
-        0.265,
-        0.406,
-        0.569
+        0.059,
+        0.261,
+        0.403,
+        0.597
       ],
       "line": [
-        0.229,
-        0.385,
-        0.286,
-        0.449
+        0.283,
+        0.477,
+        0.179,
+        0.381
       ]
     },
     "lat": -7.8016,
