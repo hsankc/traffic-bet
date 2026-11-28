@@ -1,27 +1,31 @@
 # Crossline demo video script
 
-Target runtime: 2:40 (160 seconds). Record at 1920x1080 with the browser at 100% zoom.
+Target runtime is 2:30. Record at 1920×1080 with browser zoom at 100%. Record during daylight in Louisiana (Central Time) so traffic is visible to the detector and vehicles can be counted. Use the actual counts and outcomes from the recorded round.
 
-| Time | Shot and what is on screen | English voiceover |
-|---|---|---|
-| 0:00–0:05 (5 s) | **Hook.** Start on the dark landing page, then cut quickly to the Live board: a traffic clip, the line, the live counter, and the Over/Under pools. Keep the `DEMO · devnet test SOL` badge visible. | “Can a traffic camera become a transparent, one-minute market? Crossline lets you stake test SOL on whether more vehicles will cross a posted line.” |
-| 0:05–0:20 (15 s) | **Problem and idea.** Show the landing page sections for “The line is posted,” “Pick Over or Under,” and “Watch the count.” Briefly scroll to “Why Solana.” | “Traffic counts are useful, but a result normally depends on an operator’s private ledger. Crossline commits the clip before betting, holds stakes in the program, counts vehicles as they cross the line, and publishes the result with evidence.” |
-| 0:20–0:30 (10 s) | **Landing and intro animation.** Reload the site so the racing-car intro animation plays, then land on the hero. Let the logo and `Watch the live round` call to action settle. | “This is a Solana devnet demonstration. The interface opens with a short intro, then takes us directly to the current round.” |
-| 0:30–0:55 (25 s) | **Live board and round.** Open **Live**. Show a real London TfL JamCam round if available: camera name, `Live`, line, countdown to bets closing, video, counter, and Under/Over pool totals. If live mode is unavailable, use a bundled replay clip and leave the preview/demo labeling visible. | “The live mode uses TfL JamCam open data. Each published camera clip is refreshed about every five minutes. This round shows the camera, the line, the countdown, and both pools. When betting closes, the clip airs and the browser displays the vehicle count as tracks cross the line.” |
-| 0:55–1:15 (20 s) | **Place a bet.** In the Bet slip, select Over or Under, enter a small stake of at least 0.001 SOL, and click `Place Over bet` or `Place Under bet`. Connect Phantom on devnet and approve the transaction. Show the confirmation and the updated pool. | “I’ll connect Phantom on devnet and place one small test-SOL bet. The wallet signs the transaction, and the program records the bet against this round. The camera host cannot place a bet on its own camera; that restriction is checked on-chain.” |
-| 1:15–1:40 (25 s) | **Clip, counter, settlement.** Show the transition from the betting countdown to the clip. Let several tracked vehicles cross the line. Show the counter increasing, the final count, the winning side, and the settled state. If using a pre-recorded clip, cut from the board to the matching settlement state while keeping the demo label. | “Now the betting window is closed. The committed clip airs, and each crossing increments the counter. The oracle submits the final count and the evidence hash within the settlement window. The program derives the winning side and records the pools and fee.” |
-| 1:40–2:00 (20 s) | **Round proof.** Open `Check the proof` or **Rounds**, select the settled round, and show **Round proof**. Point to matching Clip SHA-256, Evidence SHA-256, and Vehicle count values. Briefly show the replay and the Solana Explorer link. | “The proof page checks the commitments instead of asking us to trust the screen. The browser recomputes the clip hash, evidence hash, and vehicle count, then compares them with the on-chain values. A match means the published files are consistent with the round commitment.” |
-| 2:00–2:15 (15 s) | **Host a camera.** Open **Host a camera**. Show the registration fields, the 50% fee-share statement, and the host restriction. Do not submit a new registration during the recording unless a prepared wallet and approved demo camera are available. | “A camera host can register a camera for admin review. Under this demo configuration, the host receives 50% of the round fee. The host wallet is also blocked from betting on rounds for its own camera.” |
-| 2:15–2:30 (15 s) | **Why Solana.** Show the landing page’s “Why Solana” cards, then the program link or a transaction confirmation in Explorer. | “Solana keeps this flow practical for short rounds: confirmation is fast, transaction costs are low, and the program can hold the pool and enforce payout rules without a bookmaker account.” |
-| 2:30–2:40 (10 s) | **Close.** Return to the hero or Live page. End on the repository link, live app link, and program Explorer link in a simple end card. Keep the devnet disclaimer visible. | “Crossline is a devnet demo using test SOL only. Explore the live app, read the source, and inspect the program on Solana Explorer. Links are in the submission.” |
+| Time | On screen | English voiceover |
+| --- | --- | --- |
+| 0:00–0:12 | Load the landing page with the racing-car logo intro. Hold on the hero and the DEMO devnet label, then open **Live**. | “Crossline is a Solana devnet demo. Players use test SOL to predict how many vehicles will cross a counting line on a live traffic camera.” |
+| 0:12–0:24 | Cut to the start of betting on a Louisiana DOTD camera. Show the location and attribution, **How many vehicles?**, the **Closes in** countdown ring, the angled gold counting line, and the three outcome cards. Note the round ID for the proof shot. | “There’s one round at a time, on a randomly selected Louisiana camera. Under means below the posted range, Range includes both endpoints, and Over means above it.” |
+| 0:24–0:34 | Select **Range**, choose a small test-SOL stake, and click **Bet Range**. Show the approval in the already-connected Phantom wallet on devnet. Return to the game and show the recorded bet. | “I’ll choose Range and approve the bet in Phantom on devnet. The program records the bet and holds the stake in the round account.” |
+| 0:34–1:04 | Let the betting timer reach zero. Keep the gold line and the **Counting** ring visible as traffic crosses and the live count changes. | “Betting has closed. For the next 30 seconds the oracle samples the live video, tracks vehicles, and counts crossings of this camera’s gold line.” |
+| 1:04–1:08 | Hold on the result banner as it shows the actual count and winning outcome. | “The oracle submits the final count and evidence hash. The program uses that count to determine the winning outcome.” |
+| 1:08–1:20 | Keep the camera change in the recording. Show the world-map transition and the next Louisiana camera as the next round opens. | “The next round opens on a different camera.” |
+| 1:20–1:50 | Open **Rounds**, select the recorded round, and show **Round proof**. Point to the source commitment, evidence SHA-256, and vehicle-count comparison. Show the round’s devnet Explorer link. | “The source commitment fixes the camera and betting cutoff before bets open. The browser hashes the published evidence and recounts its detection boxes using the same counting rules. We can compare both with the round on Solana.” |
+| 1:50–2:08 | Open **Host a camera**. Show the registration form, fee share, and host restriction. | “A host registers a camera for admin approval. When a round collects a fee, the host gets 50 percent of that fee. The program blocks the host wallet from betting on its own camera.” |
+| 2:08–2:22 | Return to the landing page and show **Why Solana**. | “Fast confirmations help bets make the short cutoff, and low transaction fees make small stakes practical. The program holds the stakes and enforces the payout and refund rules.” |
+| 2:22–2:30 | End on links to the [live app](https://hsankc.github.io/traffic-bet/), [repository](https://github.com/hsankc/traffic-bet), and [devnet program in Solana Explorer](https://explorer.solana.com/address/DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D?cluster=devnet). Keep the DEMO label visible. | “Crossline runs on Solana devnet with test SOL only. The app, source code, and program are linked here.” |
 
 ## Pre-recording checklist
 
-- Start the oracle and bot processes; confirm a round is open and the browser can read it.
-- Confirm the program and round data are on Solana devnet; do not record an unverified or invented settlement.
-- Fund the Phantom wallet with devnet SOL and switch Phantom to **Devnet**.
-- Prefer a real London TfL JamCam round. If it is not available, prepare a bundled demo clip and keep the fallback/demo labeling visible.
-- Use the dark theme, English language, browser zoom at 100%, and a 1920×1080 recording canvas.
-- Close unrelated tabs, notifications, wallet pop-ups, terminals, and personal information.
-- Test the exact camera, line, countdown, pool values, wallet action, proof page, and Explorer links once before recording.
-- Keep the final video below three minutes; the shot plan above totals 2:40.
+- Follow the start and health checks in the [devnet runbook](RUNBOOK.md). From the repo root, use separate Git Bash terminals if the oracle and bots need starting. The oracle starts the localhost.run SSH tunnel.
+
+  ```sh
+  CLUSTER=devnet npm -w oracle run live:video -- --publish --tunnel ssh
+  CLUSTER=devnet npm -w oracle run bots
+  ```
+
+- Confirm the oracle opens and settles rounds, the bots place bets, and the tunnel URL in the oracle log matches the URL published to the evidence branch. Check that the live count changes during a counting window.
+- Set Phantom to devnet, fund a wallet other than the host wallet with test SOL, and connect it before filming the bet. Start the bet shot as a new round opens and approve before the countdown reaches zero.
+- Rehearse the camera overlay, countdown, wallet approval, result banner, and world-map transition. Capture counting, result, and transition in one continuous take so the short banner stays in the edit.
+- Confirm the recorded round’s evidence has reached the public archive before filming its proof. Use the on-screen comparisons and the round’s Explorer link. If the camera or capture fails, record a fresh live round.
+- Use the dark theme and English labels. Clear unrelated tabs, notifications, and personal information. Keep the final edit under three minutes.

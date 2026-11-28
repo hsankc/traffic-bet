@@ -96,3 +96,16 @@ Open problems: Demo video link remains TODO; use the TfL live round when availab
 - `npm.cmd -w app run build` and `node_modules/.bin/tsc.cmd -b app --incremental false` passed. Vite reported its bundle-size warning.
 - Standalone Chromium checks passed at 360/390/1440 px in both themes, including destination centering, fade completion, and reduced motion.
 - Open: mount the component in the lead-owned live camera switcher.
+
+## D2 — Current product documentation
+
+- Updated `docs/DEMO.md`, `docs/SUBMISSION.md`, and `docs/ARCHITECTURE.md` for v3 Under/Range/Over, Louisiana live rounds, angled segment counting, SSE via localhost.run, evidence, bots, and world-map transition.
+- Documentation only; no runtime command required. The demo checklist uses the RUNBOOK live-video and bots commands.
+- Open: `TODO(owner)` team/demo ownership fields remain for the owner to fill.
+
+
+## D2 — Current live demo documentation
+
+- Updated `docs/DEMO.md`, `docs/SUBMISSION.md`, and `docs/ARCHITECTURE.md` for the v3 Louisiana live game.
+- How to run: follow the daylight recording checklist in `docs/DEMO.md` and the oracle, bots, and localhost.run checks in `docs/RUNBOOK.md`.
+- Open: record the demo and fill in both `TODO(owner)` fields in the submission. Round proof still shows legacy threshold and two-pool fields. Film the commitment, evidence hash, and recount comparisons.
