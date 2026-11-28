@@ -230,5 +230,295 @@
     "lat": -7.8247,
     "lon": 110.3784,
     "tz": "Asia/Jakarta"
+  },
+  {
+    "id": "la-i10-split",
+    "name": "la-i10-split",
+    "title": "I-10 at I-10/I-12 Split",
+    "city": "Baton Rouge",
+    "country": "US",
+    "hlsUrl": "https://ITSStreamingBR.dotd.la.gov/public/br-cam-004.streams/playlist.m3u8",
+    "attribution": "Louisiana DOTD · 511LA",
+    "sourceUrl": "https://511la.org/",
+    "zone": {
+      "axis": "x",
+      "pos": 0.626,
+      "roi": [
+        0.468,
+        0.393,
+        0.784,
+        0.737
+      ],
+      "line": [
+        0.588,
+        0.617,
+        0.664,
+        0.513
+      ]
+    },
+    "lat": 30.4185,
+    "lon": -91.1192,
+    "tz": "America/Chicago"
+  },
+  {
+    "id": "la-i10-la73",
+    "name": "la-i10-la73",
+    "title": "I-10 at LA 73",
+    "city": "Prairieville",
+    "country": "US",
+    "hlsUrl": "https://ITSStreamingBR.dotd.la.gov/public/br-cam-120.streams/playlist.m3u8",
+    "attribution": "Louisiana DOTD · 511LA",
+    "sourceUrl": "https://511la.org/",
+    "zone": {
+      "axis": "x",
+      "pos": 0.352,
+      "roi": [
+        0.216,
+        0.373,
+        0.487,
+        0.65
+      ],
+      "line": [
+        0.367,
+        0.53,
+        0.336,
+        0.493
+      ]
+    },
+    "lat": 30.2698,
+    "lon": -90.9857,
+    "tz": "America/Chicago"
+  },
+  {
+    "id": "la-i10-la30",
+    "name": "la-i10-la30",
+    "title": "I-10 at LA 30",
+    "city": "Gonzales",
+    "country": "US",
+    "hlsUrl": "https://ITSStreamingBR.dotd.la.gov/public/br-cam-088.streams/playlist.m3u8",
+    "attribution": "Louisiana DOTD · 511LA",
+    "sourceUrl": "https://511la.org/",
+    "zone": {
+      "axis": "x",
+      "pos": 0.391,
+      "roi": [
+        0.251,
+        0.583,
+        0.532,
+        0.923
+      ],
+      "line": [
+        0.412,
+        0.703,
+        0.371,
+        0.803
+      ]
+    },
+    "lat": 30.2105,
+    "lon": -90.9472,
+    "tz": "America/Chicago"
+  },
+  {
+    "id": "la-i110-florida",
+    "name": "la-i110-florida",
+    "title": "I-110 at Florida St",
+    "city": "Baton Rouge",
+    "country": "US",
+    "hlsUrl": "https://ITSStreamingBR.dotd.la.gov/public/br-cam-013.streams/playlist.m3u8",
+    "attribution": "Louisiana DOTD · 511LA",
+    "sourceUrl": "https://511la.org/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.524,
+      "roi": [
+        0,
+        0.396,
+        0.379,
+        0.653
+      ],
+      "line": [
+        0.116,
+        0.516,
+        0.259,
+        0.533
+      ]
+    },
+    "lat": 30.4499,
+    "lon": -91.1802,
+    "tz": "America/Chicago"
+  },
+  {
+    "id": "id-yogya-joktengwetan",
+    "name": "id-yogya-joktengwetan",
+    "title": "Simpang Jokteng Wetan",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_joktengwetan.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.548,
+      "roi": [
+        0.06,
+        0.408,
+        0.456,
+        0.688
+      ],
+      "line": [
+        0.18,
+        0.528,
+        0.336,
+        0.568
+      ]
+    },
+    "lat": -7.8144,
+    "lon": 110.3681,
+    "tz": "Asia/Jakarta"
+  },
+  {
+    "id": "id-yogya-demangan",
+    "name": "id-yogya-demangan",
+    "title": "Simpang Demangan",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Demangan_View_Utara.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.245,
+      "roi": [
+        0.341,
+        0.15,
+        0.701,
+        0.376
+      ],
+      "line": [
+        0.461,
+        0.256,
+        0.581,
+        0.234
+      ]
+    },
+    "lat": -7.783,
+    "lon": 110.3877,
+    "tz": "Asia/Jakarta"
+  },
+  {
+    "id": "id-yogya-gondomanan",
+    "name": "id-yogya-gondomanan",
+    "title": "Simpang Gondomanan",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Gondomanan_View_Selatan.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "x",
+      "pos": 0.258,
+      "roi": [
+        0.109,
+        0.265,
+        0.406,
+        0.569
+      ],
+      "line": [
+        0.229,
+        0.385,
+        0.286,
+        0.449
+      ]
+    },
+    "lat": -7.8016,
+    "lon": 110.3693,
+    "tz": "Asia/Jakarta"
+  },
+  {
+    "id": "id-yogya-terban",
+    "name": "id-yogya-terban",
+    "title": "Simpang Terban",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Terban_View_Utara.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "x",
+      "pos": 0.179,
+      "roi": [
+        0.054,
+        0.404,
+        0.304,
+        0.806
+      ],
+      "line": [
+        0.184,
+        0.524,
+        0.174,
+        0.686
+      ]
+    },
+    "lat": -7.7828,
+    "lon": 110.3723,
+    "tz": "Asia/Jakarta"
+  },
+  {
+    "id": "id-yogya-tegalgendu",
+    "name": "id-yogya-tegalgendu",
+    "title": "Simpang Tegalgendu",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Tegalgendu.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "y",
+      "pos": 0.364,
+      "roi": [
+        0.282,
+        0.22,
+        0.684,
+        0.508
+      ],
+      "line": [
+        0.402,
+        0.388,
+        0.564,
+        0.34
+      ]
+    },
+    "lat": -7.8257,
+    "lon": 110.39,
+    "tz": "Asia/Jakarta"
+  },
+  {
+    "id": "id-yogya-pasargading",
+    "name": "id-yogya-pasargading",
+    "title": "Simpang Pasar Gading",
+    "city": "Yogyakarta",
+    "country": "ID",
+    "hlsUrl": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Lampu_Merah_PasarGading1.stream/playlist.m3u8",
+    "attribution": "Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id",
+    "sourceUrl": "https://cctv.jogjakota.go.id/",
+    "zone": {
+      "axis": "x",
+      "pos": 0.651,
+      "roi": [
+        0.366,
+        0.325,
+        0.936,
+        1
+      ],
+      "line": [
+        0.486,
+        0.445,
+        0.816,
+        0.889
+      ]
+    },
+    "lat": -7.814,
+    "lon": 110.3629,
+    "tz": "Asia/Jakarta"
   }
 ]
