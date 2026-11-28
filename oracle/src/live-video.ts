@@ -20,6 +20,7 @@ import {
 import type { Address } from '@solana/kit';
 import { streamCommitment, trafficStreams, type StreamZone, type TrafficStream } from '../../client/src/live-video.ts';
 import { connect, nowSecs, numArg, retry, sleep } from './chain.ts';
+import { isLocalNight, meanLuminance, NIGHT_LUMA, NightDetector } from './detect-night.ts';
 import { createYoloxDetector, yoloxDetectorName } from './detect-yolox.ts';
 import type { Frame } from './frames.ts';
 import { VIDEO_FPS, videoFrames } from './live-video-frames.ts';
@@ -43,7 +44,19 @@ const arg = (name: string) => {
 };
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
-const paramsFor = ({ axis, pos, line }: StreamZone) => ({ ...DEFAULT_PARAMS, maxStep: 0.1, minHits: 2, axis, pos, ...(line ? { line } : {}) });
+// Live tracking is loose: cars are in a small ROI for only a few samples, and a crossing still needs
+// two positions on opposite sides of the counting line.
+const paramsFor = ({ axis, pos, line }: StreamZone) => ({
+  ...DEFAULT_PARAMS, maxStep: 0.25, maxMissed: 4, minHits: 1, axis, pos, ...(line ? { line } : {}),
+});
+
+/** Detection area: the counting segment's bounding box +- 0.25 (below the timestamp banner), else the zone ROI. */
+function detectRoi({ line, roi }: StreamZone): [number, number, number, number] {
+  if (!line) return roi;
+  const clamp = (value: number, min = 0) => Math.min(1, Math.max(min, value));
+  const [x1, y1, x2, y2] = line;
+  return [clamp(Math.min(x1, x2) - 0.25), clamp(Math.min(y1, y2) - 0.25, 0.2), clamp(Math.max(x1, x2) + 0.25), clamp(Math.max(y1, y2) + 0.25)];
+}
 const outcomeOf = (count: number, lo: number, hi: number) => (count < lo ? 'Under' : count <= hi ? 'Range' : 'Over');
 
 /** Range = recent median +- width, so Under / Range / Over are roughly balanced. */
@@ -220,6 +233,7 @@ class Capture {
   }
 
   private readonly queue: Frame[] = [];
+  private readonly night = new NightDetector();
   private busy = false;
 
   /** Detection runs apart from reading, so a slow frame never stalls the HLS reader (stale queued frames are dropped). */
@@ -231,11 +245,15 @@ class Capture {
         while (this.queue.length && !this.stopped) {
           const frame = this.queue.shift()!;
           const window = this.window!;
-          const detected = await this.detector.detect(frame, this.stream.zone.roi);
+          // Dark frames: YOLOX only sees headlight glare, so moving objects are found by background subtraction.
+          const roi = detectRoi(this.stream.zone);
+          const night = isLocalNight(this.stream.tz) || meanLuminance(frame, roi) < NIGHT_LUMA;
+          const found = night ? this.night.detect(frame, roi) : (await this.detector.detect(frame, roi)).boxes;
+          if (!night) this.night.learn(frame, roi);
           const t = round3(frame.t - window.start);
           const previous = this.frames.at(-1)?.t;
           if (previous !== undefined && t - previous > 15) this.interrupt(`gap of ${round3(t - previous)} s`);
-          this.frames.push({ t, boxes: detected.boxes.map(box => box.map(value => Math.round(value * 10) / 10) as Box) });
+          this.frames.push({ t, boxes: found.map(box => box.map(value => Math.round(value * 10) / 10) as Box), ...(night ? { night: true } : {}) });
           const now = Date.now();
           const count = this.count()!.count;
           if (count !== this.lastCount || now - this.lastSent > 2000) {
@@ -263,7 +281,8 @@ class Capture {
           attempts = 0;
           this.ready = true;
           const window = this.window;
-          if (!window || frame.t < window.start) continue;
+          // Before the window only watch: keep the night background current, cheaply.
+          if (!window || frame.t < window.start) { this.night.learn(frame, detectRoi(this.stream.zone)); continue; }
           if (frame.t >= window.end) { this.done = true; break; }
           const size: Evidence['frameSize'] = [frame.width, frame.height];
           if (this.size && (this.size[0] !== size[0] || this.size[1] !== size[1])) { this.interrupt('frame size changed'); continue; }
@@ -307,7 +326,7 @@ function evidenceFor(capture: Capture, start: number, commitment: string): { evi
     clipId: `stream:${stream.id}:${start}`,
     // A live window has a source commitment in place of a clip file hash.
     clipSha256: commitment,
-    detector: yoloxDetectorName,
+    detector: `${yoloxDetectorName}; background subtraction when the scene is dark (frames marked night)`,
     sampleFps: VIDEO_FPS,
     frameSize: capture.size!,
     params,
