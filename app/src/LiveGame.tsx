@@ -217,7 +217,8 @@ export function LiveGame() {
     ...phase,
     pools: { under: toSol(round.poolUnder), range: toSol(round.poolRange), over: toSol(round.poolOver) },
     bettors: round.bettors,
-    liveCount: clipCount ?? liveCount,
+    // Show the counter from the first second of counting (the stream only sends changes).
+    liveCount: clipCount ?? liveCount ?? (phase.phase === 'counting' ? 0 : undefined),
     // The result card (RoundToast) shows the outcome and the wallet's win or loss.
     result: undefined,
   };
