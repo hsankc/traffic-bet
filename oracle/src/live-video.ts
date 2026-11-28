@@ -110,13 +110,14 @@ function startFeed() {
 function startTunnel() {
   const binary = process.env.CLOUDFLARED ?? fileURLToPath(new URL('../bin/cloudflared.exe', import.meta.url));
   const launch = () => {
-    const child = spawn(binary, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${PORT}`], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(binary, ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', `http://127.0.0.1:${PORT}`], { stdio: ['ignore', 'ignore', 'pipe'] });
     let announced = false;
     let buffer = '';
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-      buffer = (buffer + chunk).slice(-4000);
+      buffer = (buffer + chunk).slice(-8000);
       const url = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(buffer)?.[0];
-      if (!url || announced) return;
+      // The URL is printed before the connection exists: publish it only once cloudflared is registered at the edge.
+      if (!url || announced || !buffer.includes('Registered tunnel connection')) return;
       announced = true;
       log(`tunnel up: ${url} (only /events and /state, read-only)`);
       void publishFiles([{ path: 'live/endpoint.json', data: JSON.stringify({ sse: `${url}/events`, updatedAt: nowSecs() }) }],
@@ -128,6 +129,8 @@ function startTunnel() {
       setTimeout(launch, 5000);
     });
   };
+  // A stale address from an earlier run must not stay on the archive branch.
+  void publishFiles([], { message: 'Clear live count endpoint', remove: ['live/endpoint.json'] }).catch(() => undefined);
   launch();
 }
 
@@ -226,7 +229,6 @@ class Capture {
         log(`[${this.stream.id}] capture: ${(error as Error).message.slice(0, 120)}`);
       }
       if (this.done || this.stopped) break;
-      if (this.window) this.interrupt('stream ended or restarted');
       if (++attempts > 5) break;
       await sleep(1000);
     }

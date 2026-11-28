@@ -22,7 +22,7 @@ export async function* videoFrames(input: string, live: boolean, duration = 60):
   ffmpeg.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr = (stderr + chunk).slice(-2000); });
   ffmpeg.on('error', error => { spawnError = error; });
   const exited = new Promise<number | null>(resolve => ffmpeg.once('close', resolve));
-  const watchdog = live ? setTimeout(() => ffmpeg.kill(), 10_000) : undefined;
+  const watchdog = live ? setTimeout(() => ffmpeg.kill(), 25_000) : undefined;
   let buffer: Buffer = Buffer.alloc(0);
   let width = 0;
   let height = 0;
