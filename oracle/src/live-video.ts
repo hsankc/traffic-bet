@@ -12,7 +12,7 @@ import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   CameraStatus, DEFAULT_PARAMS, fetchAllMaybeCamera, fetchConfig, fetchMaybeRound, findCameraPda,
-  findConfigPda, findRoundPda, getCollectFeeInstructionAsync, getCreateRoundInstructionAsync,
+  findConfigPda, findRoundPda, getBetDecoder, getBetSize, getCollectFeeInstructionAsync, getCreateRoundInstructionAsync, getPayoutInstructionAsync, TRAFFIC_BET_PROGRAM_ADDRESS,
   getSettleRoundInstruction, getVoidRoundInstructionAsync, hexToBytes, recount, RoundStatus, sha256Hex,
   trackAndCount, type Box, type Evidence, type EvidenceFrame,
 } from '@traffic-bet/client';
@@ -339,7 +339,7 @@ async function runShow(streams: TrafficStream[]) {
   let lastId = -1n;
   let lastCamera: string | undefined;
   const cooldown = new Map<string, number>();
-  const feeQueue: { id: bigint; round: Address }[] = [];
+  const feeQueue: { id: bigint; round: Address; paid?: boolean }[] = [];
 
   const pick = () => {
     const usable = streams.filter(s => s.id !== lastCamera && (cooldown.get(s.id) ?? 0) < nowSecs());
@@ -375,12 +375,32 @@ async function runShow(streams: TrafficStream[]) {
     }
   }
 
+  /** Sends every bet of a finished round to its owner's wallet (payout or refund), four per transaction. */
+  async function payAll(round: Address, id: bigint) {
+    const accounts = await client.rpc.getProgramAccounts(TRAFFIC_BET_PROGRAM_ADDRESS, {
+      ...confirmed, encoding: 'base64',
+      filters: [{ dataSize: BigInt(getBetSize()) }, { memcmp: { offset: 8n, bytes: round, encoding: 'base58' } }],
+    }).send();
+    const owners = accounts.map(({ account }) => getBetDecoder().decode(Buffer.from(account.data[0], 'base64')).owner);
+    for (let i = 0; i < owners.length; i += 4) {
+      const batch = await Promise.all(owners.slice(i, i + 4).map(owner => getPayoutInstructionAsync({ cranker: client.payer, round, owner })));
+      await client.sendTransaction(batch);
+    }
+    if (owners.length) log(`round ${id}: paid ${owners.length} bet(s) straight to the wallets`);
+  }
+
   async function collectDue() {
     for (const entry of [...feeQueue]) {
       const state = await fetchMaybeRound(client.rpc, entry.round, confirmed);
       const drop = () => feeQueue.splice(feeQueue.indexOf(entry), 1);
-      if (!state.exists || state.data.status !== RoundStatus.Settled || state.data.fee === 0n || state.data.feeCollected) { drop(); continue; }
-      if (BigInt(nowSecs()) < state.data.settledAt + config.challengeSecs + 2n) continue;
+      if (!state.exists || state.data.status === RoundStatus.Open) { if (!state.exists) drop(); continue; }
+      const payable = state.data.status === RoundStatus.Void || BigInt(nowSecs()) >= state.data.settledAt + config.challengeSecs + 2n;
+      if (!payable) continue;
+      if (!entry.paid) {
+        await payAll(entry.round, entry.id);
+        entry.paid = true;
+      }
+      if (state.data.status !== RoundStatus.Settled || state.data.fee === 0n || state.data.feeCollected) { drop(); continue; }
       await client.sendTransaction([await getCollectFeeInstructionAsync({
         round: entry.round, camera: state.data.camera, host: state.data.host, treasury: config.treasury,
       })]);
@@ -493,6 +513,8 @@ async function runShow(streams: TrafficStream[]) {
       if (problem) {
         cooldown.set(stream.id, nowSecs() + 120);
         await voidRound(round.address, `incomplete capture of ${stream.id}: ${problem}`);
+        feeQueue.push({ id: round.id, round: round.address });
+        void collectDue().catch(error => log(`refunds: ${(error as Error).message.slice(0, 80)}`));
         emit({ type: 'result', id: round.id.toString(), camera: stream.id, count: -1, outcome: 'Void', t: nowSecs() });
         continue;
       }
@@ -506,6 +528,8 @@ async function runShow(streams: TrafficStream[]) {
       emit({ type: 'result', id: round.id.toString(), camera: stream.id, count: evidence.count, outcome, t: nowSecs() });
       log(`round ${round.id} settled: ${evidence.count} vehicles -> ${outcome} (range ${lo}-${hi}), evidence ${hash.slice(0, 12)}`);
       feeQueue.push({ id: round.id, round: round.address });
+      // Winners are paid into their wallets as soon as the challenge window is over.
+      setTimeout(() => void collectDue().catch(error => log(`payouts: ${(error as Error).message.slice(0, 80)}`)), (Number(config.challengeSecs) + 3) * 1000);
 
       if (publish) {
         const updated = addResult(stats, stream.id, {
