@@ -25,7 +25,6 @@ import { InlineError, useTransaction } from './Wallet';
 import { Winnings } from './Bets';
 import { usePrefs, useT } from './prefs';
 
-const RESULT_SECS = 6;
 const SIDE_OF: Record<Outcome, Side> = { under: Side.Under, range: Side.Range, over: Side.Over };
 const OUTCOME_OF: Record<number, Outcome> = { [Side.Under]: 'under', [Side.Range]: 'range', [Side.Over]: 'over' };
 
@@ -122,8 +121,8 @@ function phaseOf(round: Round, now: number): Pick<GameRound, 'phase' | 'endsAt' 
     if (now < end) return { phase: 'counting', endsAt: end, startedAt: close };
     return { phase: 'waiting' };
   }
-  if (round.status === RoundStatus.Settled && now - Number(round.settledAt) < RESULT_SECS) return { phase: 'result' };
-  return { phase: 'waiting' };
+  // Keep the result up until the next round opens (devnet can take a while to open it).
+  return { phase: 'result' };
 }
 
 /** Result of the round that just ended, with the wallet's own win or loss. */
@@ -181,7 +180,8 @@ export function LiveGame() {
     if (at - endedAt < 25) setToast({ id: prev.data.id.toString(), until: at + 12 });
   }, [prevKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const toastRound = toast && now < toast.until && prev?.data.id.toString() === toast.id ? prev : undefined;
-  const myPrev = useMyBet(toastRound?.address, owner);
+  const shownRound = round && round.status !== RoundStatus.Open ? current : toastRound;
+  const myBet = useMyBet(shownRound?.address, owner);
   // A bet (or its error) belongs to one round: clear it when the next round opens.
   const roundKey = current?.address;
   useEffect(() => { tx.reset(); }, [roundKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -199,7 +199,6 @@ export function LiveGame() {
     return <section className="panel empty"><h1>{t('live.title')}</h1><p>{t('live.empty')}</p></section>;
   }
   const phase = phaseOf(round, now);
-  const settled = round.status === RoundStatus.Settled && round.winningSide.__option === 'Some';
   const history = v3.slice(1).reverse()
     .filter((r) => r.data.status === RoundStatus.Settled).map((r) => r.data.count);
   const place = spot;
@@ -230,7 +229,8 @@ export function LiveGame() {
     pools: { under: toSol(round.poolUnder), range: toSol(round.poolRange), over: toSol(round.poolOver) },
     bettors: round.bettors,
     liveCount: clipCount ?? liveCount,
-    result: settled && round.winningSide.__option === 'Some' ? { count: round.count, outcome: OUTCOME_OF[round.winningSide.value] } : undefined,
+    // The result card (RoundToast) shows the outcome and the wallet's win or loss.
+    result: undefined,
   };
 
   return (
@@ -263,7 +263,7 @@ export function LiveGame() {
           onDone={() => setTransition(undefined)}
         />
       )}
-      {toastRound && <RoundToast round={toastRound.data} mine={myPrev.data} />}
+      {shownRound && <RoundToast round={shownRound.data} mine={myBet.data} />}
     </GameScreen>
     <InlineError error={tx.error} fallback="wallet.transactionError" />
     </>
