@@ -1,0 +1,26 @@
+/* World-map camera transition (WorldTransition.tsx). Uses the app's theme tokens. */
+.wm {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 55%, color-mix(in srgb, var(--accent) 10%, var(--stage, #000)) 0%, var(--stage, #000) 70%);
+  animation: wm-fade 2.3s ease forwards;
+  pointer-events: none;
+}
+.wm-map { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wm-camera { transform: var(--wm-start); animation: wm-fly 1.5s .35s cubic-bezier(.65, 0, .25, 1) forwards; }
+.wm-land { fill: #e8dfc8; opacity: .34; }
+.wm-arc { fill: none; stroke: var(--accent-bright, #f0c95a); stroke-width: .6; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: wm-draw .9s .15s ease-out forwards; }
+.wm-origin { fill: #e8dfc8; opacity: .7; }
+.wm-dest { fill: var(--accent-bright, #f0c95a); }
+.wm-arrival { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; animation: wm-arrive .5s 1.55s ease-out forwards; }
+.wm-pin { position: absolute; left: 0; top: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--accent-bright, #f0c95a); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-bright, #f0c95a) 25%, transparent); transform: translate(-50%, -50%); }
+.wm-pulse { position: absolute; left: 0; top: 0; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent-bright, #f0c95a); transform: translate(-50%, -50%) scale(1); animation: wm-pulse 1s 1.6s ease-out infinite; }
+.wm-label { position: absolute; left: 0; top: 18px; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: rgba(5, 5, 5, .72); color: #f4efe3; font-size: .875rem; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
+@keyframes wm-fly { to { transform: var(--wm-end); } }
+@keyframes wm-draw { to { stroke-dashoffset: 0; } }
+@keyframes wm-arrive { to { opacity: 1; } }
+@keyframes wm-pulse { to { transform: translate(-50%, -50%) scale(3.2); opacity: 0; } }
+@keyframes wm-fade { 0% { opacity: 0; } 8% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wm { display: none; } }
