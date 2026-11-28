@@ -150,6 +150,9 @@ export function LiveGame() {
   const owner = wallet?.account.address && isAddress(wallet.account.address) ? wallet.account.address : undefined;
   const existing = useExistingBet((current?.address ?? programAddress) as Address, owner);
   const tx = useTransaction();
+  // A bet (or its error) belongs to one round: clear it when the next round opens.
+  const roundKey = current?.address;
+  useEffect(() => { tx.reset(); }, [roundKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // World-map transition whenever the camera changes.
   const lastSpot = useRef<Spot | undefined>(undefined);

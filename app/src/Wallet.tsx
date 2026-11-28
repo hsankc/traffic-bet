@@ -122,7 +122,12 @@ export function useTransaction() {
       setPending(false);
     }
   }
-  return { pending, error, signature, submit };
+  function reset() {
+    if (lock.current) return;
+    setError(undefined);
+    setSignature(undefined);
+  }
+  return { pending, error, signature, submit, reset };
 }
 
 export function TransactionStatus({ error, signature }: { error: unknown; signature?: string }) {
