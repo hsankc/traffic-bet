@@ -76,8 +76,10 @@ export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficS
       const until = Date.now() + 30_000;
       const catchUp = () => {
         const end = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0;
-        if (end - video.currentTime > 16) video.currentTime = end - 11;
-        if (end - video.currentTime <= 16 || Date.now() > until) video.removeEventListener('timeupdate', catchUp);
+        if (end - video.currentTime > 16) {
+          video.currentTime = end - 11;
+          video.removeEventListener('timeupdate', catchUp);
+        } else if (Date.now() > until) video.removeEventListener('timeupdate', catchUp);
       };
       video.addEventListener('timeupdate', catchUp);
       play();
