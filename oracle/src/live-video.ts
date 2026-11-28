@@ -377,16 +377,29 @@ async function runShow(streams: TrafficStream[]) {
 
   /** Sends every bet of a finished round to its owner's wallet (payout or refund), four per transaction. */
   async function payAll(round: Address, id: bigint) {
-    const accounts = await client.rpc.getProgramAccounts(TRAFFIC_BET_PROGRAM_ADDRESS, {
+    const accounts = await retry(() => client.rpc.getProgramAccounts(TRAFFIC_BET_PROGRAM_ADDRESS, {
       ...confirmed, encoding: 'base64',
       filters: [{ dataSize: BigInt(getBetSize()) }, { memcmp: { offset: 8n, bytes: round, encoding: 'base58' } }],
-    }).send();
+    }).send());
     const owners = accounts.map(({ account }) => getBetDecoder().decode(Buffer.from(account.data[0], 'base64')).owner);
-    for (let i = 0; i < owners.length; i += 4) {
-      const batch = await Promise.all(owners.slice(i, i + 4).map(owner => getPayoutInstructionAsync({ cranker: client.payer, round, owner })));
-      await client.sendTransaction(batch);
+    let paid = 0;
+    for (const owner of owners) {
+      // One bet per transaction: a bet a bettor already claimed must not sink the others.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await client.sendTransaction([await getPayoutInstructionAsync({ cranker: client.payer, round, owner })]);
+          paid++;
+          break;
+        } catch (error) {
+          const cause = (error as { cause?: { message?: string; context?: { logs?: string[] } } }).cause;
+          const text = `${(error as Error).message} ${cause?.message ?? ''} ${(cause?.context?.logs ?? []).join(' ')}`;
+          if (/ChallengeWindowActive|429|blockhash|timed? ?out/i.test(text)) { await sleep(5000); continue; }
+          log(`round ${id}: payout to ${owner.slice(0, 4)} skipped (${text.slice(0, 160)})`);
+          break;
+        }
+      }
     }
-    if (owners.length) log(`round ${id}: paid ${owners.length} bet(s) straight to the wallets`);
+    if (owners.length) log(`round ${id}: paid ${paid}/${owners.length} bet(s) straight to the wallets`);
   }
 
   async function collectDue() {
