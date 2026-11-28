@@ -563,3 +563,18 @@ fieldset:disabled .side-toggle span, fieldset:disabled .amount { opacity: .65; c
   .step-card, .why-card, .cta-card, .camera-card, .live-card, .bet-row, .round-row, .gs-card, .btn { transition: none; }
   .step-card:hover, .why-card:hover, .cta-card:hover, .camera-card:hover, .live-card:hover, .bet-row:hover, .round-row:hover, .btn:hover { transform: none; }
 }
+
+/* How it works: technical section */
+.tech { display: grid; gap: 18px; margin-top: 40px; }
+.tech-lead { max-width: 780px; color: var(--ink-2); }
+.tech-sub { margin-top: 8px; color: var(--accent-text); font-size: .875rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.tech-timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.tech-timeline li { position: relative; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; padding: 12px 0 12px 22px; }
+.tech-timeline li::before { content: ''; position: absolute; left: -7px; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent-bright); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+.tech-time { color: var(--accent-text); font-weight: 800; font-variant-numeric: tabular-nums; }
+.tech-timeline p { margin-top: 2px; color: var(--ink-2); }
+.tech-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.tech-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.tech-tags li { padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: .72rem; font-weight: 700; }
+@media (max-width: 1100px) { .tech-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .tech-grid { grid-template-columns: minmax(0, 1fr); } .tech-timeline li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }

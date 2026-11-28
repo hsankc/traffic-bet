@@ -17,6 +17,7 @@ import { PrefControls, PrefsProvider, useT } from './prefs';
 import { Proof, Rounds } from './Rounds';
 import { walletClient } from './wallet-client';
 import { Wallet } from './Wallet';
+import { HowTech } from './HowTech';
 import './styles.css';
 
 const steps = [1, 2, 3, 4, 5] as const;
@@ -37,6 +38,7 @@ function How() {
           <Link className="text-link" to="/rounds">{t('how.rounds')}</Link>
         </section>
       </div>
+      <HowTech />
     </>
   );
 }
