@@ -11,6 +11,7 @@ const tileSize = 640;
 const tileStep = tileSize * 0.8;
 const planeSize = tileSize * tileSize;
 const rowSize = 85;
+const minScore = Number(process.env.YOLOX_MIN_SCORE ?? 0.3);
 const vehicleClasses = [2, 3, 5, 7]; // car, motorcycle, bus, truck
 
 type PixelRect = ReturnType<typeof pixelRoi>;
@@ -70,7 +71,7 @@ function decode(output: Float32Array, tile: PixelRect, scale: number, boxes: Box
     let probability = 0;
     for (const id of vehicleClasses) probability = Math.max(probability, output[offset + 5 + id]);
     const score = output[offset + 4] * probability;
-    if (score < 0.3) continue;
+    if (score < minScore) continue;
 
     const { x, y, stride } = grid[i];
     const cx = tile.x + (output[offset] + x) * stride / scale;
