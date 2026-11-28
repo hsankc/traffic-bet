@@ -21,6 +21,7 @@ import type { Address } from '@solana/kit';
 import { streamCommitment, trafficStreams, type StreamZone, type TrafficStream } from '../../client/src/live-video.ts';
 import { connect, nowSecs, numArg, retry, sleep } from './chain.ts';
 import { createYoloxDetector, yoloxDetectorName } from './detect-yolox.ts';
+import type { Frame } from './frames.ts';
 import { VIDEO_FPS, videoFrames } from './live-video-frames.ts';
 import { publishFiles, readEvidenceFile, syncEvidence } from './publish.ts';
 import { addResult, parseStats, statsPath } from './stats.ts';
@@ -160,6 +161,45 @@ class Capture {
     return this.size ? trackAndCount(this.frames, this.size, paramsFor(this.stream.zone)) : undefined;
   }
 
+  private interrupt(reason: string) {
+    if (!this.interrupted) log(`[${this.stream.id}] capture interrupted: ${reason}`);
+    this.interrupted = true;
+  }
+
+  private readonly queue: Frame[] = [];
+  private busy = false;
+
+  /** Detection runs apart from reading, so a slow frame never stalls the HLS reader (stale queued frames are dropped). */
+  private pump() {
+    if (this.busy) return;
+    this.busy = true;
+    void (async () => {
+      try {
+        while (this.queue.length && !this.stopped) {
+          const frame = this.queue.shift()!;
+          const window = this.window!;
+          const detected = await this.detector.detect(frame, this.stream.zone.roi);
+          const t = round3(frame.t - window.start);
+          const previous = this.frames.at(-1)?.t;
+          if (previous !== undefined && t - previous > 15) this.interrupt(`gap of ${round3(t - previous)} s`);
+          this.frames.push({ t, boxes: detected.boxes.map(box => box.map(value => Math.round(value * 10) / 10) as Box) });
+          const now = Date.now();
+          const count = this.count()!.count;
+          if (count !== this.lastCount || now - this.lastSent > 2000) {
+            this.lastCount = count;
+            this.lastSent = now;
+            this.onCount?.(count);
+          }
+        }
+      } catch (error) {
+        log(`[${this.stream.id}] detector: ${(error as Error).message.slice(0, 120)}`);
+        this.interrupt('detector error');
+      } finally {
+        this.busy = false;
+      }
+    })();
+  }
+
   async run() {
     let attempts = 0;
     while (!this.stopped && !this.done) {
@@ -173,30 +213,25 @@ class Capture {
           if (!window || frame.t < window.start) continue;
           if (frame.t >= window.end) { this.done = true; break; }
           const size: Evidence['frameSize'] = [frame.width, frame.height];
-          if (this.size && (this.size[0] !== size[0] || this.size[1] !== size[1])) { this.interrupted = true; continue; }
+          if (this.size && (this.size[0] !== size[0] || this.size[1] !== size[1])) { this.interrupt('frame size changed'); continue; }
           this.size = size;
-          const detected = await this.detector.detect(frame, this.stream.zone.roi);
-          const t = round3(frame.t - window.start);
-          const previous = this.frames.at(-1)?.t;
-          if (previous !== undefined && t - previous > 8) this.interrupted = true;
-          this.frames.push({ t, boxes: detected.boxes.map(box => box.map(value => Math.round(value * 10) / 10) as Box) });
-          const now = Date.now();
-          const count = this.count()!.count;
-          if (count !== this.lastCount || now - this.lastSent > 2000) {
-            this.lastCount = count;
-            this.lastSent = now;
-            this.onCount?.(count);
-          }
+          this.queue.push(frame);
+          while (this.queue.length > 3) this.queue.shift();
+          this.pump();
+          // A file is read faster than real time: let detection keep up instead of dropping frames.
+          if (this.file) while (this.busy || this.queue.length) await sleep(10);
         }
         if (this.file) this.done = true;
       } catch (error) {
         log(`[${this.stream.id}] capture: ${(error as Error).message.slice(0, 120)}`);
       }
       if (this.done || this.stopped) break;
-      if (this.window) this.interrupted = true;
+      if (this.window) this.interrupt('stream ended or restarted');
       if (++attempts > 5) break;
       await sleep(1000);
     }
+    // Let the last queued frames finish before the evidence is built.
+    for (let i = 0; i < 100 && (this.busy || this.queue.length) && !this.stopped; i++) await sleep(50);
     this.done = true;
   }
 
@@ -205,9 +240,9 @@ class Capture {
     const frames = this.frames;
     if (!frames.length) return 'no frames';
     if (this.interrupted) return `interrupted (${frames.length} frames)`;
-    if (frames.length < VIDEO_FPS * COUNT_SECS * 0.7) return `only ${frames.length} frames`;
-    if (frames[0].t > 3) return `first frame at ${frames[0].t} s`;
-    if (frames.at(-1)!.t < COUNT_SECS - 3) return `last frame at ${frames.at(-1)!.t} s`;
+    if (frames.length < VIDEO_FPS * COUNT_SECS * 0.5) return `only ${frames.length} frames`;
+    if (frames[0].t > 4) return `first frame at ${frames[0].t} s`;
+    if (frames.at(-1)!.t < COUNT_SECS - 4) return `last frame at ${frames.at(-1)!.t} s`;
   }
 }
 
@@ -425,7 +460,7 @@ async function runShow(streams: TrafficStream[]) {
       log(`round ${round.id} open on ${stream.title}, ${stream.city} (range ${lo}-${hi}), bets close in ${start - nowSecs()} s`);
 
       // Warm the next camera while this window is counted (decoding only, no detection outside a window).
-      await sleep(Math.max(0, start - nowSecs() + 1) * 1000);
+      await sleep(Math.max(0, end - 10 - nowSecs()) * 1000);
       next = warm(pick());
       while (!capture.done && nowSecs() < end + 8) await sleep(250);
       capture.stop();
