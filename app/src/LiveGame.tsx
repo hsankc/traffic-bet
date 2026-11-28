@@ -17,7 +17,8 @@ import { LivePlayer } from './LivePlayer';
 import { isNearby } from './geo';
 import { WorldTransition } from './WorldTransition';
 import { walletClient } from './wallet-client';
-import { useTransaction } from './Wallet';
+import { InlineError, useTransaction } from './Wallet';
+import { Winnings } from './Bets';
 import { useT } from './prefs';
 
 const RESULT_SECS = 6;
@@ -185,6 +186,8 @@ export function LiveGame() {
   };
 
   return (
+    <>
+    <Winnings />
     <GameScreen
       camera={{
         name: stream?.title ?? camera.data?.name ?? '',
@@ -210,5 +213,7 @@ export function LiveGame() {
         />
       )}
     </GameScreen>
+    <InlineError error={tx.error} fallback="wallet.transactionError" />
+    </>
   );
 }

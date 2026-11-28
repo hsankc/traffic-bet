@@ -67,7 +67,11 @@ const en = {
   'phase.Payouts open': 'Payouts open',
   'phase.Void': 'Void',
   'side.Under': 'Under',
+  'side.Range': 'Range',
   'side.Over': 'Over',
+  'win.title': 'You won {sol} SOL',
+  'win.claim': 'Claim winnings',
+  'win.pending': 'You won {sol} SOL. Payout opens in {s} s.',
 
   'live.title': 'Live rounds',
   'video.title': 'Live cameras',
@@ -372,7 +376,11 @@ const tr: Record<MessageKey, string> = {
   'phase.Payouts open': 'Ödemeler açık',
   'phase.Void': 'İptal',
   'side.Under': 'ALT',
+  'side.Range': 'ARALIK',
   'side.Over': 'ÜST',
+  'win.title': '{sol} SOL kazandın',
+  'win.claim': 'Kazancını al',
+  'win.pending': '{sol} SOL kazandın. Ödeme {s} sn sonra açılıyor.',
 
   'live.title': 'Canlı turlar',
   'video.title': 'Canlı kameralar',

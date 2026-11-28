@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { getClaimInstructionAsync, type Bet, type Round } from '../../client/src/index';
 import { useBets, useRounds } from './chain';
 import { preview } from './config';
+import { useState as useLocalState } from 'react';
 import { expectedPayout, formatSol, nowSeconds, phaseOf, roundPath, sideName, useClock } from './round';
 import { InlineError, LocalizedError, TransactionStatus, useTransaction } from './Wallet';
 import { walletClient } from './wallet-client';
@@ -71,5 +72,51 @@ export function Bets() {
         ))}</ul>
         : <p className="panel empty">{isLoading ? t('bets.loading') : error ? t('bets.unavailable') : t('bets.empty')}</p>}
     </>
+  );
+}
+
+/** Winning (or refundable) bets of the connected wallet, with a one-click claim. */
+export function Winnings() {
+  const t = useT();
+  const connected = useConnectedWallet(walletClient);
+  const owner = connected?.account.address;
+  const { data, mutate } = useBets(owner && isAddress(owner) ? owner : undefined);
+  const rounds = useRounds();
+  const now = useClock();
+  const tx = useTransaction();
+  const [claimed, setClaimed] = useLocalState<string[]>([]);
+  const challengeSecs = rounds.data?.config?.challengeSecs;
+  const won = (data ?? []).flatMap(({ bet, round }) => {
+    if (!round || claimed.includes(bet.round)) return [];
+    const payout = expectedPayout(round, bet.side, bet.amount) ?? 0n;
+    return payout > 0n ? [{ bet, round, payout, phase: phaseOf(round, now, challengeSecs) }] : [];
+  });
+  const ready = won.filter(({ phase }) => phase.label === 'Void' || phase.label === 'Payouts open');
+  const waiting = won.filter(({ phase }) => phase.label === 'Settled' && phase.endsAt);
+  if (preview || !owner || (!ready.length && !waiting.length && !tx.error)) return null;
+  const sum = (list: typeof won) => formatSol(list.reduce((total, { payout }) => total + payout, 0n));
+
+  async function claimAll() {
+    const batch = ready.slice(0, 4);
+    const signature = await tx.submit(async () => {
+      const instructions = await Promise.all(batch.map(({ bet }) =>
+        getClaimInstructionAsync({ owner: walletClient.identity, round: bet.round })));
+      const sent = await walletClient.sendTransaction(instructions);
+      return sent.context.signature;
+    });
+    if (signature) {
+      setClaimed((list) => [...list, ...batch.map(({ bet }) => bet.round)]);
+      void mutate().catch(() => undefined);
+    }
+  }
+
+  return (
+    <div className="panel winnings" role="status">
+      {ready.length ? <p><strong>{t('win.title', { sol: sum(ready) })}</strong></p>
+        : waiting.length ? <p>{t('win.pending', { sol: sum(waiting), s: String(Math.max(0, Math.ceil(Math.min(...waiting.map(({ phase }) => phase.endsAt!)) - now))) })}</p> : null}
+      {ready.length > 0 && <button type="button" disabled={tx.pending} onClick={() => void claimAll()}>
+        {tx.pending ? t('slip.confirm') : t('win.claim')}</button>}
+      <TransactionStatus error={tx.error} signature={tx.signature} />
+    </div>
   );
 }

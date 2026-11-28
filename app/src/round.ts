@@ -31,8 +31,9 @@ export function phaseOf(round: Round, now: number, challengeSecs?: bigint) {
   return { label: 'Awaiting settlement' };
 }
 
-export const poolFor = (round: Round, side: Side) => side === Side.Under ? round.poolUnder : round.poolOver;
-export const sideName = (side: Side) => side === Side.Under ? 'Under' : 'Over';
+export const poolFor = (round: Round, side: Side) =>
+  side === Side.Under ? round.poolUnder : side === Side.Range ? round.poolRange : round.poolOver;
+export const sideName = (side: Side) => side === Side.Under ? 'Under' : side === Side.Range ? 'Range' : 'Over';
 
 export function expectedPayout(round: Round, side: Side, amount: bigint) {
   if (round.status === RoundStatus.Void) return amount;
@@ -40,7 +41,7 @@ export function expectedPayout(round: Round, side: Side, amount: bigint) {
   const winner = round.winningSide.value;
   const pool = poolFor(round, winner);
   if (pool === 0n) return amount;
-  return side === winner ? amount * (round.poolUnder + round.poolOver - round.fee) / pool : 0n;
+  return side === winner ? amount * (round.poolUnder + round.poolRange + round.poolOver - round.fee) / pool : 0n;
 }
 
 export function formatSol(lamports: bigint) {

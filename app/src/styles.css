@@ -507,3 +507,6 @@ fieldset:disabled .side-toggle span, fieldset:disabled .amount { opacity: .65; c
 .wallet-balance-row { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: .8125rem; }
 .wallet-balance-row span { color: var(--muted); }
 .wallet-balance-row strong { font-variant-numeric: tabular-nums; color: var(--accent-text); }
+.winnings { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 16px; border-color: var(--accent); }
+.winnings p { margin: 0; }
+.winnings strong { color: var(--accent-text); font-size: 1.05rem; }
