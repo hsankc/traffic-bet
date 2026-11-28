@@ -56,6 +56,10 @@ function useRoundBets(round: Address | undefined) {
 }
 
 /** Display-only live count of the open round from the oracle's SSE feed. */
+// The oracle publishes its tunnel URL to the evidence branch; the URL changes
+// when the tunnel reconnects, so on error we re-read it and reconnect.
+const ENDPOINT = 'https://raw.githubusercontent.com/hsankc/traffic-bet/evidence/live/endpoint.json';
+const SSE_HOST = /^https:\/\/[a-z0-9-]+\.(trycloudflare\.com|lhr\.life|app\.lhr\.life)\//;
 function useLiveCount(roundId: string | undefined) {
   const [count, setCount] = useState<number>();
   useEffect(() => {
@@ -63,23 +67,34 @@ function useLiveCount(roundId: string | undefined) {
     if (!roundId || preview) return;
     let source: EventSource | undefined;
     let stopped = false;
-    void (async () => {
-      const res = await fetch('https://raw.githubusercontent.com/hsankc/traffic-bet/evidence/live/endpoint.json', { cache: 'no-store' });
-      if (!res.ok || stopped) return;
-      const { sse } = (await res.json()) as { sse?: string };
-      if (!sse || !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\//.test(sse)) return;
-      source = new EventSource(sse);
-      source.onmessage = ({ data }) => {
-        try {
-          const event = JSON.parse(data) as { round?: string; count?: number };
-          if (event.round === roundId && Number.isSafeInteger(event.count)) setCount(event.count);
-        } catch {
-          // untrusted display data
-        }
-      };
-    })().catch(() => {});
+    let retry: number | undefined;
+    const connect = async () => {
+      try {
+        const res = await fetch(`${ENDPOINT}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok || stopped) throw new Error('no endpoint');
+        const { sse } = (await res.json()) as { sse?: string };
+        if (!sse || !SSE_HOST.test(sse) || stopped) throw new Error('bad endpoint');
+        source = new EventSource(sse);
+        source.onmessage = ({ data }) => {
+          try {
+            const event = JSON.parse(data) as { round?: string; count?: number };
+            if (event.round === roundId && Number.isSafeInteger(event.count)) setCount(event.count);
+          } catch {
+            // untrusted display data
+          }
+        };
+        source.onerror = () => {
+          source?.close();
+          if (!stopped) retry = window.setTimeout(connect, 15_000);
+        };
+      } catch {
+        if (!stopped) retry = window.setTimeout(connect, 30_000);
+      }
+    };
+    void connect();
     return () => {
       stopped = true;
+      window.clearTimeout(retry);
       source?.close();
     };
   }, [roundId]);

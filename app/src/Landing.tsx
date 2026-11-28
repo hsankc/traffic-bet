@@ -72,7 +72,7 @@ function LiveCard() {
           <line x1="0" y1="34" x2="100" y2="34" />
         </svg>
         <span className="chip live live-card-chip"><i />{phase ? t(`phase.${phase.label}` as MessageKey) : t('live.live')}</span>
-        {current && <span className="chip line-chip">{t('live.line', { n: `${current.rangeHi}.5` })}</span>}
+        {current && <span className="chip line-chip">{current.rangeLo}–{current.rangeHi}</span>}
       </div>
       <div className="live-card-body">
         <div>
