@@ -11,7 +11,7 @@ export async function* videoFrames(
 ): AsyncGenerator<Frame> {
   if (!ffmpegPath) throw new Error('ffmpeg-static has no binary for this platform');
   const inputOptions = live
-    ? ['-rw_timeout', '10000000', '-live_start_index', '-1', '-readrate', '1']
+    ? ['-rw_timeout', '10000000', '-live_start_index', '-2', '-readrate', '1']
     : loop ? ['-stream_loop', '-1'] : [];
   const ffmpeg = spawn(ffmpegPath, [
     '-hide_banner', '-loglevel', 'error', '-nostdin', '-threads', '1', ...inputOptions,

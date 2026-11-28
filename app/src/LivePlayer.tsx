@@ -53,7 +53,7 @@ export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficS
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<'loading' | 'playing' | 'paused' | 'error'>('loading');
+  const [state, setState] = useState<'loading' | 'playing' | 'buffering' | 'paused' | 'error'>('loading');
   const { hlsUrl, zone } = camera;
 
   useEffect(() => {
@@ -76,8 +76,8 @@ export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficS
       const until = Date.now() + 30_000;
       const catchUp = () => {
         const end = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0;
-        if (end - video.currentTime > 16) {
-          video.currentTime = end - 11;
+        if (end - video.currentTime > 26) {
+          video.currentTime = end - 21;
           video.removeEventListener('timeupdate', catchUp);
         } else if (Date.now() > until) video.removeEventListener('timeupdate', catchUp);
       };
@@ -87,9 +87,9 @@ export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficS
       void import('hls.js').then(({ default: Hls }) => {
         if (closed) return;
         if (!Hls.isSupported()) { fail(); return; }
-        // Play from the newest segment, like the oracle (ffmpeg -live_start_index -1, real time), so the
-        // counter ticks when the car crosses on screen. hls.js defaults to three segments back (~30 s here).
-        const hls = new Hls({ liveSyncDuration: 11, liveMaxLatencyDuration: 25, maxLiveSyncPlaybackRate: 1.15 });
+        // Play two segments behind the newest, like the oracle (ffmpeg -live_start_index -2, real time): the
+        // count matches the picture and one spare segment absorbs slow downloads (hls.js defaults to three).
+        const hls = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 4, maxLiveSyncPlaybackRate: 1.1 });
         destroy = () => hls.destroy();
         hls.on(Hls.Events.MANIFEST_PARSED, play);
         hls.on(Hls.Events.ERROR, (_, error) => {
@@ -158,7 +158,7 @@ export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficS
     <>
       <div className="replay live-video-stage">
         <video ref={videoRef} autoPlay muted playsInline aria-label={camera.title}
-          onPlaying={() => setState('playing')} onWaiting={() => setState(previous => previous === 'playing' ? 'loading' : previous)}
+          onPlaying={() => setState('playing')} onWaiting={() => setState(previous => previous === 'playing' ? 'buffering' : previous)}
           onError={() => setState('error')} />
         <canvas ref={canvasRef} aria-hidden="true" />
         {!bare && <div className="stage-chips">
