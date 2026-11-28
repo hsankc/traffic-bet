@@ -24,7 +24,7 @@ fetch('cams.json').then(r=>r.json()).then(cams=>{
     wrap.addEventListener('click',e=>{const r=wrap.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
       if(pts.length>=2)pts=[];pts.push([+x.toFixed(3),+y.toFixed(3)]);
       if(pts.length===2){ln.setAttribute('x1',pts[0][0]*1000);ln.setAttribute('y1',pts[0][1]*570);ln.setAttribute('x2',pts[1][0]*1000);ln.setAttribute('y2',pts[1][1]*570);
-        lines[c.id]=[pts[0][0],+(pts[0][1]*0.95).toFixed(3),pts[1][0],+(pts[1][1]*0.95).toFixed(3)];delete skip[c.id];}
+        lines[c.id]=[pts[0][0],pts[0][1],pts[1][0],pts[1][1]];delete skip[c.id];}
       else {ln.setAttribute('x1',pts[0][0]*1000);ln.setAttribute('y1',pts[0][1]*570);ln.setAttribute('x2',pts[0][0]*1000);ln.setAttribute('y2',pts[0][1]*570);}
       render();});
     const [reset,drop]=d.querySelectorAll('button');
