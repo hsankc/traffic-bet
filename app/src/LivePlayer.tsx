@@ -69,12 +69,19 @@ export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficS
     const fail = () => { if (!closed) setState('error'); };
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = hlsUrl;
+      // Native HLS (iPhone): jump near the live edge too, so the picture matches the oracle's count.
+      video.addEventListener('loadedmetadata', () => {
+        const edge = video.seekable.length ? video.seekable.end(video.seekable.length - 1) : NaN;
+        if (Number.isFinite(edge) && edge - video.currentTime > 14) video.currentTime = Math.max(0, edge - 11);
+      }, { once: true });
       play();
     } else {
       void import('hls.js').then(({ default: Hls }) => {
         if (closed) return;
         if (!Hls.isSupported()) { fail(); return; }
-        const hls = new Hls();
+        // Play from the newest segment, like the oracle (ffmpeg -live_start_index -1, real time), so the
+        // counter ticks when the car crosses on screen. hls.js defaults to three segments back (~30 s here).
+        const hls = new Hls({ liveSyncDuration: 11, liveMaxLatencyDuration: 25, maxLiveSyncPlaybackRate: 1.15 });
         destroy = () => hls.destroy();
         hls.on(Hls.Events.MANIFEST_PARSED, play);
         hls.on(Hls.Events.ERROR, (_, error) => {
