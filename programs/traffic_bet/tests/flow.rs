@@ -265,6 +265,22 @@ impl Env {
         Ok(before - self.balance(&round))
     }
 
+    /// Anyone pays a bet out to its owner; returns the lamports the owner gained.
+    fn payout(&mut self, cranker: &Keypair, owner: &Pubkey, id: u64) -> Result<u64, String> {
+        let round = round_pda(id);
+        let before = self.balance(owner);
+        let metas = acc::Payout {
+            cranker: cranker.pubkey(),
+            config: config_pda(),
+            round,
+            bet: bet_pda(&round, owner),
+            owner: *owner,
+        }
+        .to_account_metas(None);
+        self.send(cranker, ix::Payout {}.data(), metas)?;
+        Ok(self.balance(owner) - before)
+    }
+
     fn collect_fee(&mut self, payer: &Keypair, id: u64) -> Result<(), String> {
         let metas = acc::CollectFee {
             config: config_pda(),
@@ -548,4 +564,31 @@ fn range_boundaries_are_inclusive() {
 fn inverted_range_is_rejected() {
     let mut env = Env::new();
     assert!(env.create_range_round(12, 10).unwrap_err().contains("InvalidRange"));
+}
+
+#[test]
+fn anyone_can_pay_a_winner_out_to_the_owner_only() {
+    let mut env = Env::new();
+    let id = env.create_round(20);
+    let (a, b) = (env.user(5), env.user(5));
+    env.bet(&a, id, Side::Over, SOL).unwrap();
+    env.bet(&b, id, Side::Under, SOL).unwrap();
+    env.set_time(END);
+    env.settle(id, 25).unwrap();
+    let cranker = env.user(1);
+    // Not before the challenge window ends.
+    assert!(env.payout(&cranker, &a.pubkey(), id).unwrap_err().contains("ChallengeWindowActive"));
+    env.set_time(END + CHALLENGE + 1);
+    // Fee collection first must not starve the winner.
+    let anyone = env.user(1);
+    env.collect_fee(&anyone, id).unwrap();
+    // The winner receives the pool minus the fee, plus the Bet rent, without signing anything.
+    let gained = env.payout(&cranker, &a.pubkey(), id).unwrap();
+    assert!(gained > 2 * SOL - 2 * SOL * FEE_BPS as u64 / 10_000);
+    // A second payout or a claim on the closed bet fails.
+    assert!(env.payout(&cranker, &a.pubkey(), id).is_err());
+    assert!(env.claim(&a, id).is_err());
+    // The loser's bet closes with zero payout (rent returned).
+    let lost = env.payout(&cranker, &b.pubkey(), id).unwrap();
+    assert!(lost < SOL / 100);
 }

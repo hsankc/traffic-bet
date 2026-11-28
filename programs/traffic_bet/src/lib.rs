@@ -88,6 +88,10 @@ pub mod traffic_bet {
         instructions::bet::handle_claim(ctx)
     }
 
+    pub fn payout(ctx: Context<Payout>) -> Result<()> {
+        instructions::bet::handle_payout(ctx)
+    }
+
     pub fn collect_fee(ctx: Context<CollectFee>) -> Result<()> {
         instructions::round::handle_collect_fee(ctx)
     }

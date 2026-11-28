@@ -54,6 +54,7 @@ import {
   getCreateRoundInstructionAsync,
   getExpireRoundInstruction,
   getInitConfigInstructionAsync,
+  getPayoutInstructionAsync,
   getPlaceBetInstructionAsync,
   getRegisterCameraInstructionAsync,
   getSetCameraStatusInstructionAsync,
@@ -65,6 +66,7 @@ import {
   parseCreateRoundInstruction,
   parseExpireRoundInstruction,
   parseInitConfigInstruction,
+  parsePayoutInstruction,
   parsePlaceBetInstruction,
   parseRegisterCameraInstruction,
   parseSetCameraStatusInstruction,
@@ -81,12 +83,14 @@ import {
   type ParsedCreateRoundInstruction,
   type ParsedExpireRoundInstruction,
   type ParsedInitConfigInstruction,
+  type ParsedPayoutInstruction,
   type ParsedPlaceBetInstruction,
   type ParsedRegisterCameraInstruction,
   type ParsedSetCameraStatusInstruction,
   type ParsedSettleRoundInstruction,
   type ParsedUpdateConfigInstruction,
   type ParsedVoidRoundInstruction,
+  type PayoutAsyncInput,
   type PlaceBetAsyncInput,
   type RegisterCameraAsyncInput,
   type SetCameraStatusAsyncInput,
@@ -279,6 +283,7 @@ export enum TrafficBetInstruction {
   CreateRound,
   ExpireRound,
   InitConfig,
+  Payout,
   PlaceBet,
   RegisterCamera,
   SetCameraStatus,
@@ -345,6 +350,17 @@ export function identifyTrafficBetInstruction(
     )
   ) {
     return TrafficBetInstruction.InitConfig;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([149, 140, 194, 236, 174, 189, 6, 239]),
+      ),
+      0,
+    )
+  ) {
+    return TrafficBetInstruction.Payout;
   }
   if (
     containsBytes(
@@ -437,6 +453,9 @@ export type ParsedTrafficBetInstruction<
       instructionType: TrafficBetInstruction.InitConfig;
     } & ParsedInitConfigInstruction<TProgram>)
   | ({
+      instructionType: TrafficBetInstruction.Payout;
+    } & ParsedPayoutInstruction<TProgram>)
+  | ({
       instructionType: TrafficBetInstruction.PlaceBet;
     } & ParsedPlaceBetInstruction<TProgram>)
   | ({
@@ -493,6 +512,13 @@ export function parseTrafficBetInstruction<TProgram extends string>(
       return {
         instructionType: TrafficBetInstruction.InitConfig,
         ...parseInitConfigInstruction(instruction),
+      };
+    }
+    case TrafficBetInstruction.Payout: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: TrafficBetInstruction.Payout,
+        ...parsePayoutInstruction(instruction),
       };
     }
     case TrafficBetInstruction.PlaceBet: {
@@ -591,6 +617,10 @@ export type TrafficBetPluginInstructions = {
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getInitConfigInstructionAsync> &
     SelfPlanAndSendFunctions;
+  payout: (
+    input: PayoutAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getPayoutInstructionAsync> & SelfPlanAndSendFunctions;
   placeBet: (
     input: PlaceBetAsyncInput,
     config?: { programAddress?: Address | HasAddress },
@@ -687,6 +717,14 @@ export function trafficBetProgram(
             addSelfPlanAndSendFunctions(
               client,
               getInitConfigInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          payout: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getPayoutInstructionAsync(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),

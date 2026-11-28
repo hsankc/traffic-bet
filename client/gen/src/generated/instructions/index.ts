@@ -11,6 +11,7 @@ export * from "./collectFee";
 export * from "./createRound";
 export * from "./expireRound";
 export * from "./initConfig";
+export * from "./payout";
 export * from "./placeBet";
 export * from "./registerCamera";
 export * from "./setCameraStatus";

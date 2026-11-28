@@ -132,3 +132,51 @@ pub fn handle_claim(ctx: Context<Claim>) -> Result<()> {
     });
     Ok(())
 }
+
+#[derive(Accounts)]
+pub struct Payout<'info> {
+    /// Anyone may send the payout (the oracle does after the challenge window); it pays the fee only.
+    pub cranker: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
+    pub config: Account<'info, Config>,
+    #[account(mut, seeds = [ROUND_SEED, &round.id.to_le_bytes()], bump = round.bump)]
+    pub round: Account<'info, Round>,
+    #[account(
+        mut,
+        close = owner,
+        seeds = [BET_SEED, round.key().as_ref(), owner.key().as_ref()],
+        bump = bet.bump,
+        has_one = owner @ TrafficBetError::Unauthorized,
+        has_one = round @ TrafficBetError::Unauthorized
+    )]
+    pub bet: Account<'info, Bet>,
+    /// CHECK: only receives lamports; must be the bet's owner (has_one above).
+    #[account(mut)]
+    pub owner: UncheckedAccount<'info>,
+}
+
+/// Permissionless twin of `claim`: sends the payout (or refund) and the Bet rent to the bet's
+/// owner without the owner's signature, so winnings land in the wallet automatically. Same
+/// rules as `claim`: void rounds refund, settled rounds pay only after the challenge window.
+pub fn handle_payout(ctx: Context<Payout>) -> Result<()> {
+    let now = Clock::get()?.unix_timestamp;
+    let challenge_secs = ctx.accounts.config.challenge_secs;
+    let round = &ctx.accounts.round;
+    if round.status == RoundStatus::Settled {
+        require!(
+            now >= round.challenge_ends_at(challenge_secs)?,
+            TrafficBetError::ChallengeWindowActive
+        );
+    }
+    let amount = round.payout(ctx.accounts.bet.side, ctx.accounts.bet.amount)?;
+    if amount > 0 {
+        ctx.accounts.round.sub_lamports(amount)?;
+        ctx.accounts.owner.add_lamports(amount)?;
+    }
+    emit!(Claimed {
+        round_id: ctx.accounts.round.id,
+        owner: ctx.accounts.owner.key(),
+        amount,
+    });
+    Ok(())
+}
