@@ -28,21 +28,10 @@ import { usePrefs, useT } from './prefs';
 const SIDE_OF: Record<Outcome, Side> = { under: Side.Under, range: Side.Range, over: Side.Over };
 const OUTCOME_OF: Record<number, Outcome> = { [Side.Under]: 'under', [Side.Range]: 'range', [Side.Over]: 'over' };
 
-// Map position and time zone per camera city (for the transition and local time).
-const PLACES: Record<string, { lat: number; lon: number; tz: string }> = {
-  'Baton Rouge': { lat: 30.45, lon: -91.19, tz: 'America/Chicago' },
-  LaPlace: { lat: 30.07, lon: -90.48, tz: 'America/Chicago' },
-  'New Orleans': { lat: 29.95, lon: -90.07, tz: 'America/Chicago' },
-  Lafayette: { lat: 30.22, lon: -92.02, tz: 'America/Chicago' },
-  Shreveport: { lat: 32.52, lon: -93.75, tz: 'America/Chicago' },
-  'Lake Charles': { lat: 30.23, lon: -93.22, tz: 'America/Chicago' },
-  Monroe: { lat: 32.51, lon: -92.12, tz: 'America/Chicago' },
-  Houma: { lat: 29.6, lon: -90.72, tz: 'America/Chicago' },
-  Kenner: { lat: 29.99, lon: -90.24, tz: 'America/Chicago' },
-};
 /** Where a round's camera is: a live stream or a DEMO world clip. */
 type Spot = { id: string; city: string; country: string; lat: number; lon: number; tz: string };
-const placeOf = (s?: TrafficStream) => (s ? PLACES[s.city] ?? { lat: 31, lon: -92, tz: 'America/Chicago' } : undefined);
+// Map position and time zone come with each stream in the catalog.
+const placeOf = (s?: TrafficStream) => (s ? { lat: s.lat, lon: s.lon, tz: s.tz } : undefined);
 const localTime = (tz: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date());
 const toSol = (lamports: bigint) => Number(lamports) / 1e9;
 
