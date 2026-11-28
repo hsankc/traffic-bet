@@ -114,9 +114,10 @@ function startSshTunnel() {
     let announced = false;
     let buffer = '';
     const onData = (chunk: string) => {
-      buffer = (buffer + chunk).slice(-8000);
-      if (!announced && /refused|denied|error|failed|limit/i.test(chunk)) log(`tunnel: ${chunk.replace(/\s+/g, ' ').slice(0, 160)}`);
-      const url = /https:\/\/[a-z0-9.-]+\.lhr\.life/.exec(buffer)?.[0];
+      // The URL sits at the start of a ~8 KB chunk (QR code follows): scan before trimming.
+      const url = /https:\/\/[a-z0-9.-]+\.lhr\.life/.exec(buffer + chunk)?.[0];
+      buffer = (buffer + chunk).slice(-2000);
+      if (process.env.TUNNEL_DEBUG) log(`tunnel output: ${JSON.stringify(chunk.slice(0, 300))}`);
       if (!url || announced) return;
       announced = true;
       log(`tunnel up: ${url} (only /events and /state, read-only)`);
