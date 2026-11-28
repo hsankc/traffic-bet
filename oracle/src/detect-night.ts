@@ -120,3 +120,17 @@ export function isLocalNight(timeZone: string, at = new Date()): boolean {
   const hours = Number(parts.find(p => p.type === 'hour')?.value) + Number(parts.find(p => p.type === 'minute')?.value) / 60;
   return hours < 6.75 || hours >= 17.25;
 }
+
+/** Sun below the horizon at this place and time (NOAA approximation, ±a few minutes): no fixed clock per country. */
+export function isDarkAt(lat: number, lon: number, at = new Date()): boolean {
+  const rad = Math.PI / 180;
+  const day = (at.getTime() - Date.UTC(at.getUTCFullYear(), 0, 0)) / 86_400_000;
+  const g = (2 * Math.PI / 365) * (day - 1 + (at.getUTCHours() - 12) / 24);
+  const eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const minutes = at.getUTCHours() * 60 + at.getUTCMinutes() + at.getUTCSeconds() / 60;
+  const hourAngle = ((minutes + eqTime + 4 * lon) / 4 - 180) * rad;
+  const cosZenith = Math.sin(lat * rad) * Math.sin(decl) + Math.cos(lat * rad) * Math.cos(decl) * Math.cos(hourAngle);
+  const elevation = 90 - Math.acos(Math.min(1, Math.max(-1, cosZenith))) / rad;
+  return elevation < 2; // dusk and dawn count as dark: cameras switch to night exposure there
+}

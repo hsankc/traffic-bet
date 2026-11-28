@@ -19,7 +19,7 @@ import {
 import type { Address } from '@solana/kit';
 import { streamCommitment, trafficStreams, type StreamZone, type TrafficStream } from '../../client/src/live-video.ts';
 import { connect, nowSecs, numArg, retry, sleep } from './chain.ts';
-import { isLocalNight, meanLuminance, NIGHT_LUMA, NightDetector } from './detect-night.ts';
+import { isDarkAt, meanLuminance, NIGHT_LUMA, NightDetector } from './detect-night.ts';
 import { createYoloxDetector, yoloxDetectorName } from './detect-yolox.ts';
 import type { Frame } from './frames.ts';
 import { VIDEO_FPS, videoFrames } from './live-video-frames.ts';
@@ -201,7 +201,7 @@ class Capture {
           const window = this.window!;
           // Dark frames: YOLOX only sees headlight glare, so moving objects are found by background subtraction.
           const roi = detectRoi(this.stream.zone);
-          const night = isLocalNight(this.stream.tz) || meanLuminance(frame, roi) < NIGHT_LUMA;
+          const night = isDarkAt(this.stream.lat, this.stream.lon) || meanLuminance(frame, roi) < NIGHT_LUMA;
           const found = night ? this.night.detect(frame, roi) : (await this.detector.detect(frame, roi)).boxes;
           if (!night) this.night.learn(frame, roi);
           const t = round3(frame.t - window.start);
