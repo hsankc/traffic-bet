@@ -177,27 +177,29 @@ export function LiveGame() {
   const owner = wallet?.account.address && isAddress(wallet.account.address) ? wallet.account.address : undefined;
   const existing = useExistingBet((current?.address ?? programAddress) as Address, owner);
   const tx = useTransaction();
-  // Show the previous round's result for a while after it ends: the next round opens a second later.
+  // Between rounds, driven by the clock rather than by how fast the oracle settles:
+  //   counted (Crossline bumper, at least 3 s and until the result is on-chain)
+  //   -> result (9 s, stage covered, the next camera stays hidden)
+  //   -> next (Crossline bumper with the new round's number and city, 2.6 s) -> map flies -> play.
   const prev = v3[1];
-  const prevKey = prev ? `${prev.data.id}:${prev.data.status}` : '';
-  const [toast, setToast] = useState<{ id: string; until: number }>();
-  useEffect(() => {
-    if (!prev || prev.data.status === RoundStatus.Open) return;
-    const endedAt = prev.data.status === RoundStatus.Settled ? Number(prev.data.settledAt) : Number(prev.data.windowEndAt);
-    const at = Date.now() / 1000;
-    if (at - endedAt < 25) setToast({ id: prev.data.id.toString(), until: Math.max(at, endedAt) + 4.5 });
-  }, [prevKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const toastRound = toast && now < toast.until + 6 && prev?.data.id.toString() === toast.id ? prev : undefined;
-  const shownRound = round && round.status !== RoundStatus.Open ? current : toastRound;
-  // Crossline bumper for a new round: after the last result has had its seconds, before the map flies.
   const currentId = current?.data.id.toString();
-  const [intro, setIntro] = useState<{ id: string; start: number }>();
+  const endedRound = round && now >= Number(round.windowEndAt) ? current
+    : prev && now - Number(prev.data.windowEndAt) < 45 ? prev : undefined;
+  const endedId = endedRound?.data.id.toString();
+  const endedSettled = Boolean(endedRound && endedRound.data.status !== RoundStatus.Open);
+  const [seenSettled, setSeenSettled] = useState<{ id: string; at: number }>();
   useEffect(() => {
-    if (!currentId || intro?.id === currentId || toastRound) return;
-    setIntro({ id: currentId, start: Date.now() / 1000 });
-  }, [currentId, Boolean(toastRound)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const introOn = Boolean(intro && intro.id === currentId && now - intro.start < 2.6);
-  const myBet = useMyBet(shownRound?.address, owner);
+    if (endedId && endedSettled && seenSettled?.id !== endedId) setSeenSettled({ id: endedId, at: Date.now() / 1000 });
+  }, [endedId, endedSettled]); // eslint-disable-line react-hooks/exhaustive-deps
+  const resultStart = endedRound && seenSettled && seenSettled.id === endedId
+    ? Math.max(seenSettled.at, Number(endedRound.data.windowEndAt) + 3) : Infinity;
+  const newerRound = Boolean(endedRound && current && endedId !== currentId);
+  const between: 'play' | 'counted' | 'result' | 'next' = !endedRound ? 'play'
+    : now < resultStart ? 'counted'
+    : now < resultStart + 9 || !newerRound ? 'result'
+    : now < resultStart + 11.6 ? 'next' : 'play';
+  const shownRound = between === 'result' ? endedRound : undefined;
+  const myBet = useMyBet(endedRound?.address, owner);
   // A bet (or its error) belongs to one round: clear it when the next round opens.
   const roundKey = current?.address;
   useEffect(() => { tx.reset(); }, [roundKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -273,7 +275,7 @@ export function LiveGame() {
       {clip && !hidden ? <Replay clip={clip} overlay={evidence.data} startsAt={Number(round.betsCloseAt)} endsAt={Number(round.windowEndAt)} preview />
         : stream && !hidden ? <LivePlayer camera={stream} bare /> : <div className="poster">{hidden ? t('live.feedHidden') : t('live.feedUnavailable')}</div>}
       {/* The map flies to the new camera once the last result has had its few seconds. */}
-      {transition && place && !toastRound && !introOn && (
+      {transition && place && between === 'play' && (
         <WorldTransition
           key={transition.to.id}
           from={transition.from}
@@ -281,13 +283,13 @@ export function LiveGame() {
           onDone={() => setTransition(undefined)}
         />
       )}
-      {shownRound && <RoundToast round={shownRound.data} mine={myBet.data} />}
-      {introOn && !toastRound && round.status === RoundStatus.Open && (
+      {between === 'counted' && <RoundBumper key={`end-${endedId}`} title={g.counted} subtitle={g.settling} />}
+      {between === 'result' && shownRound && (
+        <div className="gs-intermission"><RoundToast round={shownRound.data} mine={myBet.data} /></div>
+      )}
+      {between === 'next' && (
         <RoundBumper key={`start-${currentId}`} title={fill(g.roundStart, { id: currentId ?? '' })}
           subtitle={hidden ? t('live.hiddenTitle') : spot ? `${spot.city} · ${spot.country}` : undefined} />
-      )}
-      {phase.phase === 'waiting' && round.status === RoundStatus.Open && (
-        <RoundBumper key={`end-${currentId}`} title={g.counted} subtitle={g.settling} />
       )}
     </GameScreen>
     <InlineError error={tx.error} fallback="wallet.transactionError" />

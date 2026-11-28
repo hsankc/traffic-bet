@@ -145,3 +145,7 @@
 @keyframes gs-bumper-in { from { opacity: 0; transform: scale(1.03); } }
 @keyframes gs-bumper-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .gs-bumper, .gs-bumper::after { animation: none; } .gs-bumper-word, .gs-bumper-title, .gs-bumper-sub { opacity: 1; transform: none; animation: none; } }
+
+/* Result screen between rounds: covers the stage so the next camera only appears after the bumper. */
+.gs-intermission { position: absolute; inset: 0; z-index: 8; background: radial-gradient(circle at 50% 45%, rgba(30, 24, 10, .96), rgba(5, 5, 5, .98) 70%); animation: gs-bumper-in .35s ease both; }
+.gs-intermission .gs-result { top: 50%; }
