@@ -12,10 +12,13 @@ import {
   findBetPda,
   findConfigPda,
   findRoundPda,
+  getBetDecoder,
+  getBetSize,
   getClaimInstructionAsync,
   getPlaceBetInstructionAsync,
   RoundStatus,
   Side,
+  TRAFFIC_BET_PROGRAM_ADDRESS,
 } from '@traffic-bet/client';
 import { clientFor, connect, demoKeypair, nowSecs, numArg, sleep } from './chain.ts';
 
@@ -47,6 +50,7 @@ async function fund() {
 
 const [configPda] = await findConfigPda();
 const pending = new Map<string, bigint[]>(); // bot address -> round ids with an unclaimed bet
+let lowFunds = false;
 const BET_CHANCE = 0.55; // per bot and open round: with live mode several rounds are open at once
 
 async function tick() {
@@ -73,11 +77,17 @@ async function tick() {
       if ((await fetchMaybeBet(bot.rpc, bet)).exists) { list.push(id); continue; }
       const side = [Side.Under, Side.Range, Side.Over][Math.floor(Math.random() * 3)];
       const amount = STAKES[Math.floor(Math.random() * STAKES.length)];
-      await bot.sendTransaction([
-        await getPlaceBetInstructionAsync({ bettor: bot.payer, round: pdas[i], side, amount }),
-      ]);
-      list.push(id);
-      console.log(`${me.slice(0, 4)} bet ${Number(amount) / 1e9} SOL on ${Side[side]} in round ${id}`);
+      try {
+        await bot.sendTransaction([
+          await getPlaceBetInstructionAsync({ bettor: bot.payer, round: pdas[i], side, amount }),
+        ]);
+        list.push(id);
+        console.log(`${me.slice(0, 4)} bet ${Number(amount) / 1e9} SOL on ${Side[side]} in round ${id}`);
+      } catch (err) {
+        // Usually a rate limit, a bet that arrived after bets closed, or a low balance: top up and go on.
+        console.log(`${me.slice(0, 4)} bet failed in round ${id}: ${(err as Error).message.slice(0, 70)}`);
+        lowFunds = true;
+      }
     }
 
     // Claim finished rounds once their payouts are open.
@@ -103,10 +113,38 @@ async function tick() {
   }
 }
 
+/** Claims every payable bet the bots hold on chain, including ones left over from an earlier run. */
+async function sweepBets() {
+  const config = await fetchConfig(operator.rpc, configPda);
+  for (const bot of bots) {
+    const accounts = await bot.rpc.getProgramAccounts(TRAFFIC_BET_PROGRAM_ADDRESS, {
+      commitment: 'confirmed', encoding: 'base64',
+      filters: [{ dataSize: BigInt(getBetSize()) }, { memcmp: { offset: 40n, bytes: bot.payer.address, encoding: 'base58' } }],
+    }).send();
+    for (const { account } of accounts) {
+      const bet = getBetDecoder().decode(Buffer.from(account.data[0], 'base64'));
+      const round = await fetchMaybeRound(bot.rpc, bet.round).catch(() => undefined);
+      if (!round?.exists) continue;
+      const { status, settledAt } = round.data;
+      const payable = status === RoundStatus.Void || (status === RoundStatus.Settled && BigInt(nowSecs()) >= settledAt + config.data.challengeSecs + 2n);
+      if (!payable) continue;
+      await bot.sendTransaction([await getClaimInstructionAsync({ owner: bot.payer, round: bet.round })])
+        .then(() => console.log(`${bot.payer.address.slice(0, 4)} claimed leftover bet on round ${round.data.id}`))
+        .catch(() => undefined);
+    }
+  }
+}
+
 await fund();
-for (;;) {
+await sweepBets().catch((err) => console.error('sweep failed:', (err as Error).message.slice(0, 100)));
+for (let n = 1; ; n++) {
   try {
     await tick();
+    if (lowFunds || n % 10 === 0) {
+      lowFunds = false;
+      await fund();
+    }
+    if (n % 40 === 0) await sweepBets();
   } catch (err) {
     console.error('bots tick failed:', (err as Error).message.slice(0, 120));
   }
