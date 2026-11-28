@@ -503,3 +503,7 @@ fieldset:disabled .side-toggle span, fieldset:disabled .amount { opacity: .65; c
   .feed-note { margin-inline: 16px; }
   .feed-credit { right: 8px; bottom: 6px; }
 }
+.wallet-trigger .wallet-balance { margin-right: 8px; padding-right: 8px; border-right: 1px solid color-mix(in srgb, currentColor 30%, transparent); font-variant-numeric: tabular-nums; }
+.wallet-balance-row { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: .8125rem; }
+.wallet-balance-row span { color: var(--muted); }
+.wallet-balance-row strong { font-variant-numeric: tabular-nums; color: var(--accent-text); }

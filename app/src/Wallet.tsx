@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import type { Address } from '@solana/kit';
+import useSWR from 'swr';
 import {
   useConnect, useConnectedWallet, useDisconnect, useIsWalletReady, useWallets,
 } from '@solana/kit-plugin-wallet/react';
@@ -43,6 +45,16 @@ export function ShortAddress({ value }: { value: string }) {
   );
 }
 
+/** Devnet SOL balance of the connected wallet, refreshed every 5 s. */
+export function useBalance(owner: Address | undefined) {
+  return useSWR(!preview && owner ? ['balance', owner] as const : null, async ([, key]) => {
+    const { value } = await walletClient.rpc.getBalance(key, { commitment: 'confirmed' }).send();
+    return Number(value) / 1e9;
+  }, { refreshInterval: 5000, dedupingInterval: 3000 });
+}
+
+const fmtSol = (n: number) => (n >= 100 ? n.toFixed(1) : n.toFixed(3));
+
 export function Wallet() {
   const t = useT();
   const connected = useConnectedWallet(walletClient);
@@ -52,6 +64,7 @@ export function Wallet() {
   const disconnect = useDisconnect(walletClient);
   const [expanded, setExpanded] = useState(false);
   const walletAddress = connected?.account.address;
+  const balance = useBalance(walletAddress as Address | undefined);
   return (
     <div className="wallet" onKeyDown={event => {
       if (event.key === 'Escape' && expanded) {
@@ -61,12 +74,13 @@ export function Wallet() {
     }}>
       <button type="button" className="secondary wallet-trigger" aria-expanded={expanded}
         aria-controls="wallet-options" onClick={() => setExpanded(!expanded)}>
-        {walletAddress ? `${walletAddress.slice(0, 4)}…${walletAddress.slice(-4)}` : t('wallet.title')}
+        {walletAddress ? (<>{balance.data !== undefined && <span className="wallet-balance">{fmtSol(balance.data)} SOL</span>}{`${walletAddress.slice(0, 4)}…${walletAddress.slice(-4)}`}</>) : t('wallet.title')}
       </button>
       <div className="panel wallet-options" id="wallet-options" hidden={!expanded}>
       {preview ? <p className="muted">{t('wallet.preview')}</p> : connected ? (
         <>
           <ShortAddress key={connected.account.address} value={connected.account.address} />
+          {balance.data !== undefined && <p className="wallet-balance-row"><span>Devnet</span><strong>{fmtSol(balance.data)} SOL</strong></p>}
           <button type="button" className="secondary" onClick={() => disconnect.dispatch()}>{t('wallet.disconnect')}</button>
         </>
       ) : ready ? (
