@@ -11,7 +11,6 @@ Crossline, Solana **devnet** üzerinde çalışan bir oyun. Oyuncular, bir sonra
 - Program devnet'te yayında (v3: Under / Range / Over). Yükseltme yetkisi `BuiNfCgpr2LH4qhxGomdaEW5FYpPFUJhYdstkeWUfbb1` operatör cüzdanında. ProgramData [`3fHvQSSB…`](https://explorer.solana.com/address/3fHvQSSB9apgKsm5occf5qATYH318ZX6J6JPAYdXnWfH?cluster=devnet), son dağıtım slotu 527126308 ([yükseltme işlemi](https://explorer.solana.com/tx/3Vgj2CR2tgSdEBXgk3MaiAj2kP5LqY6CpM4mhk6djtUbUipipw1JMKsgZPgedXZmWX95cRvrkwKxBV1xzQsADP5W?cluster=devnet)). [Config hesabı](https://explorer.solana.com/address/HPciMxxfksY56GKFxXRa1aWrVmv8SiL2MzU73RhQeSF6?cluster=devnet).
 - Canlı video Louisiana DOTD'nin halka açık trafik kameralarından (511LA) geliyor. Yedek kaynaklar Londra TfL JamCam klipleri ve projeye dahil edilen dört tekrar klibi.
 - Ekip: Hasan Kaşıkcı (tek kişi)
-- Demo videosu: `TODO(owner)`
 
 ## Ekran görüntüleri
 

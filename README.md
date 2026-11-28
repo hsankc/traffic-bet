@@ -11,7 +11,6 @@ Crossline is a Solana **devnet** game where players stake test SOL on how many v
 - Deployed on devnet (v3: Under / Range / Over). Upgrade authority is the operator wallet `BuiNfCgpr2LH4qhxGomdaEW5FYpPFUJhYdstkeWUfbb1`; ProgramData [`3fHvQSSB…`](https://explorer.solana.com/address/3fHvQSSB9apgKsm5occf5qATYH318ZX6J6JPAYdXnWfH?cluster=devnet), last deployed in slot 527126308 ([upgrade transaction](https://explorer.solana.com/tx/3Vgj2CR2tgSdEBXgk3MaiAj2kP5LqY6CpM4mhk6djtUbUipipw1JMKsgZPgedXZmWX95cRvrkwKxBV1xzQsADP5W?cluster=devnet)); [Config account](https://explorer.solana.com/address/HPciMxxfksY56GKFxXRa1aWrVmv8SiL2MzU73RhQeSF6?cluster=devnet).
 - Live video: Louisiana DOTD public traffic cameras (511LA). Fallbacks: London TfL JamCam clips and four bundled replay clips.
 - Team: Hasan Kaşıkcı (solo)
-- Demo video: `TODO(owner)`
 
 ## Screenshots
 

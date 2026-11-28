@@ -46,7 +46,6 @@ During the Dev3pack Solana hackathon on 27–29 November 2026, the team built th
 - [Repository](https://github.com/hsankc/traffic-bet)
 - [Live app](https://hsankc.github.io/traffic-bet/)
 - [Program on Solana Explorer (devnet)](https://explorer.solana.com/address/DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D?cluster=devnet)
-- Demo video `TODO(owner)`
 
 ## Team
 
