@@ -7,6 +7,7 @@ How to check, restart and stop the live show. **DEMO: devnet and test SOL only.*
 | Process | Command | Log | What it does |
 | --- | --- | --- | --- |
 | Live show (oracle) | `CLUSTER=devnet npm -w oracle run live:video -- --publish --tunnel ssh` | `C:\Users\hasan\crossline-logs\oracle.log` | Opens a round every ~54 s on a random Louisiana camera, counts, settles, archives evidence on the `evidence` branch, serves the count feed on `127.0.0.1:8787`, runs the tunnel and publishes `live/endpoint.json`. |
+| Replay show (oracle) | `CLUSTER=devnet npm -w oracle run replay:show` | Foreground terminal | DEMO pre-recorded footage and an offline count replayed on the local SSE feed. |
 | Tunnel | started by the oracle (`ssh … nokey@localhost.run`, or `cloudflared` with `--tunnel cloudflared`) | same log (`tunnel up: …`) | Exposes only the read-only count feed port. |
 | Bots | `CLUSTER=devnet npm -w oracle run bots` | `C:\Users\hasan\crossline-logs\bots.log` | Three test wallets bet small random amounts on Under/Range/Over and claim afterwards, so pools are never empty. They top up from the operator wallet. |
 
@@ -17,6 +18,8 @@ mkdir -p /c/Users/hasan/crossline-logs
 (CLUSTER=devnet nohup npm -w oracle run live:video -- --publish --tunnel ssh > /c/Users/hasan/crossline-logs/oracle.log 2>&1 &)
 (CLUSTER=devnet nohup npm -w oracle run bots > /c/Users/hasan/crossline-logs/bots.log 2>&1 &)
 ```
+
+For replay mode, stop the live oracle and run `CLUSTER=devnet npm -w oracle run setup -- --live-video-only`. Use full devnet setup to include the legacy cameras with their original hosts. Check local inputs with `npm -w oracle run replay:show -- --dry`, then start the replay command in the table. Use `-- --rounds N` to finish after N rounds, or press **Ctrl+C** after settlement. If interrupted mid-round, have the admin void it or call `expire_round` after its deadline before restarting.
 
 ## Is it healthy?
 

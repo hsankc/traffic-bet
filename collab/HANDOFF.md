@@ -117,3 +117,18 @@ Open problems: Demo video link remains TODO; use the TfL live round when availab
 - For the Range and +0.05 shot, attach to dedicated Chrome with an eligible connected devnet wallet as described in `demo/README.md`. The recorder follows the recorded round into its proof.
 - `node --check` passed for all four scripts. Offline FFmpeg checks passed for frame holds, captions, concatenation, audio padding, normalization, and fades.
 - Open: run the live capture and synthesis on the lead's desktop. The sandbox could not initialize Windows Speech's default audio device, and Gemini and the live site were untested here.
+
+## RS1 — DEMO world camera replay show
+
+- Files: `oracle/src/{replay-show,replay-catalog,show-feed,setup,live-video,stats}.ts`, `oracle/package.json`, `README.md`, `docs/RUNBOOK.md`, generated `app/public/clips/world.json` and 19 world evidence files.
+- Ran `npx tsx oracle/src/replay-prep.ts collab/world-meta.json` offline. Verified both hashes and recounts for 19 world and 3 legacy clips. Oracle/app typechecks, local SSE and the live-video file test passed. Run `CLUSTER=devnet npm -w oracle run replay:show` after setup. Flags: `--rounds N` (0 runs indefinitely), `--bet-secs 22`, `--range-width 1`, `--port 8787`, `--dry`.
+- Open: devnet remains untested. `street-b` is absent. Live Game plays the world catalog, and Replays displays the legacy clips. Commons authors for Paris and Tokyo are unlisted, and the Tomaszów credit needs confirmation.
+- `npm -w oracle run replay:show -- --dry` output.<br>`world-mexico-city duration=30s window=30s expected=23 clip SHA-256=OK evidence SHA-256=OK recount=OK range=4-6`<br>`world-hastings duration=28s window=28s expected=6 clip SHA-256=OK evidence SHA-256=OK recount=OK range=22-24`<br>`world-sofia duration=30s window=30s expected=17 clip SHA-256=OK evidence SHA-256=OK recount=OK range=14-16`
+
+| World clip | Vehicles / boxes per frame | World clip | Vehicles / boxes per frame | World clip | Vehicles / boxes per frame | World clip | Vehicles / boxes per frame |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| chiang-mai | 20 / 13.5 | prague | 20 / 15.0 | dunafoldvar | 8 / 2.2 | paris | 24 (cap) / 4.3 |
+| jijiga | 16 / 5.8 | liverpool | 19 / 3.1 | tomaszow | 12 / 7.6 | tokyo | 2 (below 3) / 0.3 |
+| augsburg | 23 / 8.7 | mexico-city | 23 / 4.1 | sofia | 17 / 12.5 | london | 9 / 6.5 |
+| tel-aviv | 24 (cap) / 17.8 | kumasi | 19 / 5.4 | hastings | 6 / 0.6 | kassel | 24 (cap) / 7.4 |
+| bangalore | 22 / 13.2 | qom | 14 / 7.3 | guadalajara | 9 / 0.7 | — | — |

@@ -1,0 +1,343 @@
+[
+  {
+    "id": "world-chiang-mai",
+    "file": "world-chiang-mai.mp4",
+    "name": "world-chiang-mai",
+    "title": "Intersection, Chiang Mai",
+    "city": "Chiang Mai",
+    "country": "TH",
+    "lat": 18.79,
+    "lon": 98.99,
+    "tz": "Asia/Bangkok",
+    "width": 854,
+    "height": 480,
+    "duration": 14,
+    "count": {
+      "axis": "y",
+      "pos": 0.5,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 20,
+    "sha256": "aca5ddf4faed28324a59e8de5d47790beddc87646dbb7a2ef08aa76eb286caba",
+    "evidenceSha256": "c4b0d6c158208eee9e0ecb4cf1ac42a3a4def1987e3b09d0f27e3820ba39688e",
+    "license": "CC BY-SA 4.0",
+    "artist": "Amada44",
+    "source": "https://commons.wikimedia.org/wiki/File%3AA_intersection_with_traffic_in_Chiang_Mai%2C_Thailand.ogv",
+    "attribution": "Amada44 · CC BY-SA 4.0 · Wikimedia Commons"
+  },
+  {
+    "id": "world-augsburg",
+    "file": "world-augsburg.mp4",
+    "name": "world-augsburg",
+    "title": "Autobahn, Augsburg",
+    "city": "Augsburg",
+    "country": "DE",
+    "lat": 48.42,
+    "lon": 10.87,
+    "tz": "Europe/Berlin",
+    "width": 854,
+    "height": 480,
+    "duration": 15,
+    "count": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 23,
+    "sha256": "ad42a268071b614c019073a75a5681e889f2173a2b6e22814010c49036039456",
+    "evidenceSha256": "dd01e77ea17d4055b1568814695f730890d711c4d061db3b35abaed241d019fa",
+    "license": "CC0",
+    "artist": "Sillerkiil",
+    "source": "https://commons.wikimedia.org/wiki/File%3AKiirtee_Autobahn.ogv",
+    "attribution": "Sillerkiil · CC0 · Wikimedia Commons"
+  },
+  {
+    "id": "world-liverpool",
+    "file": "world-liverpool.mp4",
+    "name": "world-liverpool",
+    "title": "M62 motorway, Liverpool",
+    "city": "Liverpool",
+    "country": "GB",
+    "lat": 53.41,
+    "lon": -2.9,
+    "tz": "Europe/London",
+    "width": 854,
+    "height": 480,
+    "duration": 30,
+    "count": {
+      "axis": "y",
+      "pos": 0.6,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 19,
+    "sha256": "c24f4f35ab6a6dd615a2a50e282c8714e021ee4a1c9adbd1214bd7e7965f0359",
+    "evidenceSha256": "afcabdc6b28e6b0697ec0220bcc9b35f79f2501dab819f49d1068ce8cedcd370",
+    "license": "CC BY-SA 3.0",
+    "artist": "Rept0n1x",
+    "source": "https://commons.wikimedia.org/wiki/File%3AM62_motorway_from_the_Greystone_Road_footbridge.ogv",
+    "attribution": "Rept0n1x · CC BY-SA 3.0 · Wikimedia Commons"
+  },
+  {
+    "id": "world-mexico-city",
+    "file": "world-mexico-city.mp4",
+    "name": "world-mexico-city",
+    "title": "Zocalo, Mexico City",
+    "city": "Mexico City",
+    "country": "MX",
+    "lat": 19.43,
+    "lon": -99.13,
+    "tz": "America/Mexico_City",
+    "width": 480,
+    "height": 360,
+    "duration": 30,
+    "count": {
+      "axis": "x",
+      "pos": 0.25,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 23,
+    "sha256": "9acb5921078243a2d9e5b756b54259b62475b778aeecd757a5ec6709c0e3369b",
+    "evidenceSha256": "8b3e30770b03b785b4548b1d760917b1c80217ecad5e6499e0f518eeb2651c66",
+    "license": "CC BY-SA 3.0",
+    "artist": "Uwebart",
+    "source": "https://commons.wikimedia.org/wiki/File%3ATraffic_control_in_Mexico_City.ogv",
+    "attribution": "Uwebart · CC BY-SA 3.0 · Wikimedia Commons"
+  },
+  {
+    "id": "world-qom",
+    "file": "world-qom.mp4",
+    "name": "world-qom",
+    "title": "City street, Qom",
+    "city": "Qom",
+    "country": "IR",
+    "lat": 34.64,
+    "lon": 50.88,
+    "tz": "Asia/Tehran",
+    "width": 854,
+    "height": 480,
+    "duration": 17,
+    "count": {
+      "axis": "y",
+      "pos": 0.5,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 14,
+    "sha256": "f65afe9f9ccdc815e6bee26615c51146238bd9eb4f404bc9094b2ce3bd8239e3",
+    "evidenceSha256": "8eb3b9b210b7321a4f504cd79c403493ffeb0e5de2186372195a0f62ee193d32",
+    "license": "CC BY-SA 4.0",
+    "artist": "Mostafameraji",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALife_in_Qom_%D8%B2%D9%86%D8%AF%DA%AF%DB%8C_%D8%AF%D8%B1_%D8%B4%D9%87%D8%B1_%D9%82%D9%85_09.ogv",
+    "attribution": "Mostafameraji · CC BY-SA 4.0 · Wikimedia Commons"
+  },
+  {
+    "id": "world-dunafoldvar",
+    "file": "world-dunafoldvar.mp4",
+    "name": "world-dunafoldvar",
+    "title": "Roundabout on road 52, Dunaföldvár",
+    "city": "Dunaföldvár",
+    "country": "HU",
+    "lat": 46.8,
+    "lon": 18.93,
+    "tz": "Europe/Budapest",
+    "width": 854,
+    "height": 480,
+    "duration": 30,
+    "count": {
+      "axis": "y",
+      "pos": 0.5,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 8,
+    "sha256": "31b9d786fc3e7ab39bbf406f48c52983561bdadace2474f60d809421f94c66d5",
+    "evidenceSha256": "973664ea5ad1494cf0adbf347c9df06be4ae600a69c715f64dc100367f82f59f",
+    "license": "CC BY-SA 4.0",
+    "artist": "Elekes Andor",
+    "source": "https://commons.wikimedia.org/wiki/File%3AK%C3%B6rforgalom_az_52-es_%C3%BAtn%C3%A1l%2C_2023-07-20_Dunaf%C3%B6ldv%C3%A1r_(2).ogv",
+    "attribution": "Elekes Andor · CC BY-SA 4.0 · Wikimedia Commons"
+  },
+  {
+    "id": "world-tomaszow",
+    "file": "world-tomaszow.mp4",
+    "name": "world-tomaszow",
+    "title": "Roundabout, Tomaszów Mazowiecki",
+    "city": "Tomaszów Mazowiecki",
+    "country": "PL",
+    "lat": 51.47,
+    "lon": 19.97,
+    "tz": "Europe/Warsaw",
+    "width": 854,
+    "height": 480,
+    "duration": 13,
+    "count": {
+      "axis": "y",
+      "pos": 0.55,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 12,
+    "sha256": "e98989da774d83413713e9c5c958dfbc5919c3d51753d7e1d3214296d089a221",
+    "evidenceSha256": "a8347f52e4d4aa988958034169b8cae8cc8fe6e99451d567bd53d66662525705",
+    "license": "Public domain",
+    "artist": "Warszawska róg Szerokiej w Tomaszowie Mazowieckim, w wojewód",
+    "source": "https://commons.wikimedia.org/wiki/File%3ANat%C4%99%C5%BCenie_ruchu_na_Rondzie_Tomaszowskich_Olimpijczyk%C3%B3w_przy_Osiedlach_Hubala_I_i_II_w_godzinach_popo%C5%82udniowych_w_dzie%C5%84_powszedni._Tomasz%C3%B3w_Mazowiecki%2C_marzec_2020.ogv",
+    "attribution": "Warszawska róg Szerokiej w Tomaszowie Mazowieckim, w wojewód · Public domain · Wikimedia Commons"
+  },
+  {
+    "id": "world-sofia",
+    "file": "world-sofia.mp4",
+    "name": "world-sofia",
+    "title": "Macedonia Square, Sofia",
+    "city": "Sofia",
+    "country": "BG",
+    "lat": 42.69,
+    "lon": 23.32,
+    "tz": "Europe/Sofia",
+    "width": 854,
+    "height": 480,
+    "duration": 30,
+    "count": {
+      "axis": "x",
+      "pos": 0.5,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 17,
+    "sha256": "aebf6abb7a7913ea535cd3d628a442d2cdeb2202649002489321f68bd3381818",
+    "evidenceSha256": "a80734ee99042f5642937b7ee1eda3ec75e336310ab4e14350228932b6c4f5a8",
+    "license": "CC BY-SA 3.0",
+    "artist": "Bin im Garten",
+    "source": "https://commons.wikimedia.org/wiki/File%3AMacedonia_square_in_Sofia_Video_2012_PD_Alles_7_min.ogv",
+    "attribution": "Bin im Garten · CC BY-SA 3.0 · Wikimedia Commons"
+  },
+  {
+    "id": "world-hastings",
+    "file": "world-hastings.mp4",
+    "name": "world-hastings",
+    "title": "Street, Hastings-on-Hudson",
+    "city": "Hastings-on-Hudson",
+    "country": "US",
+    "lat": 40.99,
+    "lon": -73.88,
+    "tz": "America/New_York",
+    "width": 854,
+    "height": 568,
+    "duration": 28,
+    "count": {
+      "axis": "x",
+      "pos": 0.65,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 6,
+    "sha256": "a39a398627e56098689bcfefc798c7ed2b1b5be90c67ba7ef65dc08f8f55e7f6",
+    "evidenceSha256": "97cad16e473c7b42e9d6ba3915fc784b213ceb5e686231e7d99b6f4f5ae37e2e",
+    "license": "CC BY 2.0",
+    "artist": "Marco Arment from New York, NY, USA",
+    "source": "https://commons.wikimedia.org/wiki/File%3AMarco_Arment_-_Timelapse_over_Hastings_on_Hudson_(by).ogv",
+    "attribution": "Marco Arment from New York, NY, USA · CC BY 2.0 · Wikimedia Commons"
+  },
+  {
+    "id": "world-london",
+    "file": "world-london.mp4",
+    "name": "world-london",
+    "title": "Roundabout, London",
+    "city": "London",
+    "country": "GB",
+    "lat": 51.5,
+    "lon": -0.09,
+    "tz": "Europe/London",
+    "width": 854,
+    "height": 480,
+    "duration": 15,
+    "count": {
+      "axis": "y",
+      "pos": 0.45,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 9,
+    "sha256": "cb3c68d327e8ccb40c8566df040b98c8be2646a3ff1426c908a825a6ca8761a9",
+    "evidenceSha256": "3c2ad81382038014c1884d9bcb6222a298eafc326e6e57c885b733e91c57fb5f",
+    "license": "CC BY-SA 4.0",
+    "artist": "Vcohen",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALondon_roundabout.ogg",
+    "attribution": "Vcohen · CC BY-SA 4.0 · Wikimedia Commons"
+  },
+  {
+    "id": "world-kassel",
+    "file": "world-kassel.mp4",
+    "name": "world-kassel",
+    "title": "Wilhelmshöher Allee, Kassel",
+    "city": "Kassel",
+    "country": "DE",
+    "lat": 51.32,
+    "lon": 9.49,
+    "tz": "Europe/Berlin",
+    "width": 854,
+    "height": 480,
+    "duration": 30,
+    "count": {
+      "axis": "x",
+      "pos": 0.5,
+      "roi": [
+        0,
+        0.04,
+        1,
+        1
+      ]
+    },
+    "expected": 24,
+    "sha256": "88452934b7af97b83369f4fe6f1ce7907f3528844893ff801b160e9468700318",
+    "evidenceSha256": "c7c6cef0cacc6a8139fd8a98a00459deea327efa3700a15449a0b310bfd9ce58",
+    "license": "Public domain",
+    "artist": "Arne Groh",
+    "source": "https://commons.wikimedia.org/wiki/File%3A1_hour_Wilhelmshoeher_Allee.ogv",
+    "attribution": "Arne Groh · Public domain · Wikimedia Commons"
+  }
+]

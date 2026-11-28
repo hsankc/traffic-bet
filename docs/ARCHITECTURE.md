@@ -35,7 +35,7 @@ flowchart LR
     Bots["Demo bots"] -->|Bets and claims| Chain
 ```
 
-1. The oracle opens a round with a betting window of about 22 seconds. The range is based on the median of recent counts for that camera, with a default width of one vehicle on either side. The round's `clip_hash` stores `SHA-256(UTF-8("stream:<camera id>:<bets close>"))`, with the cutoff in Unix seconds.
+1. The oracle opens a round with a betting window of about 45 seconds. The range is based on the median of recent counts for that camera, with a default width of one vehicle on either side. The round's `clip_hash` stores `SHA-256(UTF-8("stream:<camera id>:<bets close>"))`, with the cutoff in Unix seconds.
 2. Once betting closes, the oracle counts crossings for 30 seconds. It streams count updates during the window and builds an evidence JSON file with the source and window, detector, frame dimensions, sample rate, counter parameters, timestamped boxes, crossings, and final count.
 3. The oracle recounts from the serialized evidence and submits the count and SHA-256 of those exact bytes to the program. With publishing enabled, it archives the same bytes as `live/<round id>.json` and updates per-camera stats on the public `evidence` branch. A typical round takes about 54 seconds including settlement.
 4. The browser downloads the evidence, hashes its bytes, and recounts the boxes. Round proof compares the resulting hash and count with the on-chain values and separately compares the recomputed source commitment with `clip_hash`. If the live feed is unavailable, the result remains available from the chain.

@@ -15,7 +15,7 @@ Crossline is a Solana **devnet** game where players stake test SOL on how many v
 
 One round at a time, back to back:
 
-1. **Open (~22 s of betting).** The oracle picks a random camera (never the same twice in a row) and opens a round with a count **range** `lo–hi` (the median of that camera's recent counts, ±1) and a commitment `sha256("stream:<camera id>:<bets close, unix seconds>")`.
+1. **Open (~45 s of betting).** The oracle picks a random camera (never the same twice in a row) and opens a round with a count **range** `lo–hi` (the median of that camera's recent counts, ±1) and a commitment `sha256("stream:<camera id>:<bets close, unix seconds>")`.
 2. **Bet.** Under wins if the final count is `< lo`, Range if `lo ≤ count ≤ hi`, Over if `count > hi`. Stakes (minimum 0.001 SOL) sit in the round account. One bet per wallet per round; the camera host cannot bet on its own camera.
 3. **Count (30 s).** The oracle reads the live HLS stream, runs YOLOX-S on every sampled frame and counts vehicles whose track crosses the line drawn on the road.
 4. **Settle.** The oracle writes the count and the SHA-256 of the evidence file (every detection of the window) on-chain. The program derives the winning outcome.
@@ -52,7 +52,7 @@ sequenceDiagram
 
 ## Why Solana
 
-- Short slots and fast confirmation make a 22-second betting window practical; a bet must reach the program before its on-chain cutoff. [Solana transaction confirmation](https://solana.com/developers/docs/core/transactions/confirmation)
+- Short slots and fast confirmation make a 45-second betting window practical; a bet must reach the program before its on-chain cutoff. [Solana transaction confirmation](https://solana.com/developers/docs/core/transactions/confirmation)
 - Base fees of 5,000 lamports per signature make 0.001 SOL stakes practical. [Solana fees](https://solana.com/docs/core/fees)
 - Stakes sit in a program-owned account with no custodian; the program computes and releases payouts under its instruction rules.
 - Program-derived addresses let anyone find cameras, rounds and bets from public seeds, and build their own client.
@@ -181,6 +181,18 @@ CLUSTER=devnet npm -w oracle start                              # fallback: roun
 
 Program upgrades: the public devnet RPC rate-limits bulk uploads (HTTP 429), so `npx tsx oracle/src/upload-buffer.ts` writes the program buffer in throttled chunks and verifies it, then `solana program deploy --buffer keys/deploy-buffer.json --program-id target/deploy/traffic_bet-keypair.json --url devnet --use-rpc` finishes the deployment.
 
+### Replay show
+
+The **DEMO** replay show rotates through pre-recorded traffic clips whose counts are already public in the catalog. Stop the live oracle before starting the replay oracle.
+
+```sh
+npm -w oracle run replay:show -- --dry
+CLUSTER=devnet npm -w oracle run setup -- --live-video-only
+CLUSTER=devnet npm -w oracle run replay:show
+```
+
+Use full devnet setup to include the bundled legacy cameras with their original hosts. The Live Game player displays world footage, and the Replays page has the legacy clips. The replay feed serves `/events` and `/state` on `127.0.0.1:8787`. Run with `-- --rounds N` to finish after N rounds, or press **Ctrl+C** after settlement to stop. If interrupted mid-round, close the open round before restarting.
+
 ### Cameras
 
 Louisiana DOTD public traffic cameras through [511LA](https://511la.org/) (open HLS streams with CORS). Attribution: **Louisiana DOTD · 511LA**. Registered on devnet under the operator wallet (country `US`, name equal to the catalog id):
@@ -231,3 +243,19 @@ Everything in this repository was written during the Dev3pack Solana hackathon (
 Crossline is a **DEMO** for Solana devnet and uses test SOL only. It does not operate a gambling service or offer real-money wagering, which is regulated.
 
 Project code is licensed under the [MIT License](LICENSE).
+
+Replay show: pre-recorded footage counted offline, labelled DEMO.
+
+| Place | Country | License | Author | Wikimedia Commons |
+| --- | --- | --- | --- | --- |
+| Intersection, Chiang Mai | TH | CC BY-SA 4.0 | Amada44 | [File page](<https://commons.wikimedia.org/wiki/File%3AA_intersection_with_traffic_in_Chiang_Mai%2C_Thailand.ogv>) |
+| Autobahn, Augsburg | DE | CC0 | Sillerkiil | [File page](<https://commons.wikimedia.org/wiki/File%3AKiirtee_Autobahn.ogv>) |
+| M62 motorway, Liverpool | GB | CC BY-SA 3.0 | Rept0n1x | [File page](<https://commons.wikimedia.org/wiki/File%3AM62_motorway_from_the_Greystone_Road_footbridge.ogv>) |
+| Zocalo, Mexico City | MX | CC BY-SA 3.0 | Uwebart | [File page](<https://commons.wikimedia.org/wiki/File%3ATraffic_control_in_Mexico_City.ogv>) |
+| City street, Qom | IR | CC BY-SA 4.0 | Mostafameraji | [File page](<https://commons.wikimedia.org/wiki/File%3ALife_in_Qom_%D8%B2%D9%86%D8%AF%DA%AF%DB%8C_%D8%AF%D8%B1_%D8%B4%D9%87%D8%B1_%D9%82%D9%85_09.ogv>) |
+| Roundabout on road 52, Dunaföldvár | HU | CC BY-SA 4.0 | Elekes Andor | [File page](<https://commons.wikimedia.org/wiki/File%3AK%C3%B6rforgalom_az_52-es_%C3%BAtn%C3%A1l%2C_2023-07-20_Dunaf%C3%B6ldv%C3%A1r_(2).ogv>) |
+| Roundabout, Tomaszów Mazowiecki | PL | Public domain | Unconfirmed (see source) | [File page](<https://commons.wikimedia.org/wiki/File%3ANat%C4%99%C5%BCenie_ruchu_na_Rondzie_Tomaszowskich_Olimpijczyk%C3%B3w_przy_Osiedlach_Hubala_I_i_II_w_godzinach_popo%C5%82udniowych_w_dzie%C5%84_powszedni._Tomasz%C3%B3w_Mazowiecki%2C_marzec_2020.ogv>) |
+| Macedonia Square, Sofia | BG | CC BY-SA 3.0 | Bin im Garten | [File page](<https://commons.wikimedia.org/wiki/File%3AMacedonia_square_in_Sofia_Video_2012_PD_Alles_7_min.ogv>) |
+| Street, Hastings-on-Hudson | US | CC BY 2.0 | Marco Arment from New York, NY, USA | [File page](<https://commons.wikimedia.org/wiki/File%3AMarco_Arment_-_Timelapse_over_Hastings_on_Hudson_(by).ogv>) |
+| Roundabout, London | GB | CC BY-SA 4.0 | Vcohen | [File page](<https://commons.wikimedia.org/wiki/File%3ALondon_roundabout.ogg>) |
+| Wilhelmshöher Allee, Kassel | DE | Public domain | Arne Groh | [File page](<https://commons.wikimedia.org/wiki/File%3A1_hour_Wilhelmshoeher_Allee.ogv>) |

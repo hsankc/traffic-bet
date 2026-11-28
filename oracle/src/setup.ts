@@ -17,6 +17,7 @@ import {
 import { trafficStreams } from '../../client/src/live-video.ts';
 import { clientFor, connect, hostKeypair, loadClips, numArg, retry } from './chain.ts';
 import { liveHostKeypair, loadLiveCameras } from './live-config.ts';
+import { loadWorldClips } from './replay-catalog.ts';
 
 const HOST_FUNDING = 30_000_000n; // 0.03 SOL: camera account rent + fees
 
@@ -72,4 +73,5 @@ if (!process.argv.includes('--live-video-only')) {
 }
 // Video cameras use the existing operator wallet so they need no new private keys.
 for (const stream of trafficStreams) await retry(() => ensureCamera(stream.name, stream.country), 6, true);
+for (const clip of loadWorldClips()) await retry(() => ensureCamera(clip.name, clip.country), 6, true);
 console.log('setup done');

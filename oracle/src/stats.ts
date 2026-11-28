@@ -27,6 +27,12 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+export function suggestRange(counts: number[], width: number, fallback: number): [number, number] {
+  const center = counts.length ? Math.round(median(counts)) : fallback;
+  const lo = Math.max(1, center - width);
+  return [lo, Math.max(lo, center + width)];
+}
+
 export function suggestLine(counts: number[], fallback: number): number {
   return Math.max(1, counts.length < 3 ? fallback : Math.round(median(counts)));
 }

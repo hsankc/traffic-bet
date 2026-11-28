@@ -9,7 +9,8 @@
     "setup": "tsx src/setup.ts",
     "bots": "tsx src/bots.ts",
     "live": "tsx src/live.ts",
-    "live:video": "tsx src/live-video.ts"
+    "live:video": "tsx src/live-video.ts",
+    "replay:show": "tsx src/replay-show.ts"
   },
   "dependencies": {
     "@solana-program/system": "^0.16.0",

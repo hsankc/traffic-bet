@@ -8,7 +8,6 @@
 // Usage: CLUSTER=devnet npm -w oracle run live:video [-- --publish --rounds 0 --range-width 1 --port 8787]
 //        npm -w oracle run live:video -- --file app/public/clips/nyc-d.mp4   (offline dry run, no chain)
 import { spawn } from 'node:child_process';
-import { createServer, type ServerResponse } from 'node:http';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -25,7 +24,8 @@ import { createYoloxDetector, yoloxDetectorName } from './detect-yolox.ts';
 import type { Frame } from './frames.ts';
 import { VIDEO_FPS, videoFrames } from './live-video-frames.ts';
 import { publishFiles, readEvidenceFile, syncEvidence } from './publish.ts';
-import { addResult, parseStats, statsPath } from './stats.ts';
+import { addResult, parseStats, statsPath, suggestRange as medianRange } from './stats.ts';
+import { createShowFeed } from './show-feed.ts';
 
 const BET_SECS = numArg('bet-secs', 45);
 const COUNT_SECS = numArg('count-secs', 30);
@@ -61,60 +61,12 @@ const outcomeOf = (count: number, lo: number, hi: number) => (count < lo ? 'Unde
 
 /** Range = recent median +- width, so Under / Range / Over are roughly balanced. */
 export function suggestRange(counts: number[], width: number): [number, number] {
-  let median = FALLBACK_MEDIAN;
-  if (counts.length >= 3) {
-    const sorted = [...counts].sort((a, b) => a - b);
-    median = Math.round((sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2);
-  }
-  const lo = Math.max(1, median - width);
-  return [lo, Math.max(lo, median + width)];
+  return medianRange(counts.length >= 3 ? counts : [], width, FALLBACK_MEDIAN);
 }
 
 // ---- read-only live feed (SSE) ---------------------------------------------------------------------
 
-type ShowEvent =
-  | { type: 'round'; id: string; camera: string; lo: number; hi: number; createdAt: number; betsCloseAt: number; windowEndAt: number }
-  | { type: 'count'; id: string; camera: string; count: number; t: number }
-  | { type: 'result'; id: string; camera: string; count: number; outcome: string; t: number };
-
-const clients = new Set<ServerResponse>();
-const lastEvent: Partial<Record<ShowEvent['type'], ShowEvent>> = {};
-
-/** Counts are plain `data:` messages {round, camera, count, t}; round and result are named SSE events. */
-function frame(event: ShowEvent) {
-  if (event.type === 'count') {
-    return `data: ${JSON.stringify({ round: event.id, camera: event.camera, count: event.count, t: event.t })}\n\n`;
-  }
-  return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
-}
-
-function emit(event: ShowEvent) {
-  lastEvent[event.type] = event;
-  for (const client of clients) client.write(frame(event));
-}
-
-function startFeed() {
-  const server = createServer((request, response) => {
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
-    const path = request.url?.split('?')[0] ?? '';
-    if (request.method !== 'GET' || !['/events', '/state'].includes(path)) {
-      response.writeHead(404, headers).end();
-      return;
-    }
-    if (path === '/state') {
-      response.writeHead(200, { ...headers, 'Content-Type': 'application/json' }).end(JSON.stringify(lastEvent));
-      return;
-    }
-    response.writeHead(200, { ...headers, 'Content-Type': 'text/event-stream', Connection: 'keep-alive' });
-    response.write('retry: 2000\n\n');
-    for (const event of Object.values(lastEvent)) response.write(frame(event));
-    clients.add(response);
-    request.on('close', () => clients.delete(response));
-  });
-  setInterval(() => { for (const client of clients) client.write(': keepalive\n\n'); }, 15_000).unref();
-  server.listen(PORT, '127.0.0.1');
-  log(`live count feed on http://127.0.0.1:${PORT}/events (read-only, local only)`);
-}
+const { emit, startFeed } = createShowFeed(PORT);
 
 /**
  * Optional SSH reverse tunnel through localhost.run (outbound port 22 only) to the local SSE port ONLY.
@@ -380,6 +332,7 @@ async function runShow(streams: TrafficStream[]) {
   const publish = process.argv.includes('--publish');
   if (publish) await syncEvidence();
   startFeed();
+  log(`live count feed on http://127.0.0.1:${PORT}/events (read-only, local only)`);
   if (publish && process.argv.includes('--tunnel')) (arg('--tunnel') === 'ssh' ? startSshTunnel : startTunnel)();
   const detector = await createYoloxDetector(4);
 
