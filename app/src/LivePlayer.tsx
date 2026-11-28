@@ -58,6 +58,11 @@ export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficS
 
   useEffect(() => {
     const video = videoRef.current!;
+    // iOS only autoplays when the muted/playsinline attributes are present (React sets only the property).
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
     let closed = false;
     let destroy: (() => void) | undefined;
     const play = () => void video.play().catch(() => { if (!closed) setState('paused'); });
