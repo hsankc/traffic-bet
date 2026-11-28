@@ -9,9 +9,9 @@ import { pixelRoi, type Frame, type Roi } from './frames.ts';
 /** Mean ROI luminance (0-255) below which a frame counts as night. */
 export const NIGHT_LUMA = Number(process.env.NIGHT_LUMA ?? 65);
 
-const THRESHOLD = 22; // |frame - background| on the 0-255 gray scale
+const THRESHOLD = Number(process.env.NIGHT_THRESHOLD ?? 22); // |frame - background| on the 0-255 gray scale
 const LEARN_RATE = 0.05;
-const MIN_AREA = 0.0012; // of the ROI area
+const MIN_AREA = Number(process.env.NIGHT_MIN_AREA ?? 0.0012); // of the ROI area
 const MAX_AREA = 0.2;
 const GLOBAL_CHANGE = 0.35; // share of changed pixels that means "lighting changed", not vehicles
 
