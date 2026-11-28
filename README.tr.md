@@ -126,6 +126,8 @@ treasury share = fee - host share
 
 İptal edilen turlarda ve sonuçlandığı hâlde kazanan seçeneğe hiç bahis yapılmayan turlarda tüm bahis tutarları iade edilir. Tüm bahisler kazanan seçeneğe yapıldıysa oyuncular bahis tutarlarını geri alır ve ücret alınmaz.
 
+Ödemeler otomatiktir. İtiraz süresi bitince oracle, turun her bahsi için izinsiz çağrılabilen `payout` talimatını (işlem başına dört bahis) çağırır. Ödeme ve bahis hesabının kirası yalnızca `bet.owner`'a gider; hesabın kapanması ikinci bir ödemeyi engeller. `claim` elle kullanılabilecek yedek olarak kalır. `npm -w oracle run payout:sweep` ödenmemiş eski bahisleri öder. Demo yapılandırması `fee_bps` 200 (%2) ve `host_share_bps` 2000'dir (kesintinin %20'si kamera sahibine). Pay `npm -w oracle run set:host-share -- --bps <n>` ile değiştirilir.
+
 ### Olaylar ve hatalar
 
 Olaylar şunlardır: `CameraRegistered`, `CameraStatusChanged`, `RoundCreated` (`range_lo` ve `range_hi` ile birlikte), `BetPlaced`, `RoundSettled`, `RoundVoided`, `Claimed`, `FeeCollected`. Özel hata kodları 6000'den başlar (`Unauthorized`, `FeeTooHigh`, `InvalidChallengeWindow`, `InvalidCamera`, `InvalidSchedule`, `RoundNotOpen`, `BettingClosed`, `BetTooSmall`, `WindowNotOver`, `SettleDeadlinePassed`, `DeadlineNotPassed`, `CannotVoid`, `ChallengeWindowActive`, `RoundStillOpen`, `NoFeeToCollect`, `InvalidCountry`, `CameraNotApproved`, `HostCannotBet`, `HostShareTooHigh`, `InvalidRange`, `MathOverflow`). Kodların tamamı `idl/traffic_bet.json` dosyasındadır.
@@ -144,8 +146,8 @@ Olaylar şunlardır: `CameraRegistered`, `CameraStatusChanged`, `RoundCreated` (
 
 ## Araç sayımı
 
-1. `ffmpeg-static` HLS akışını RGB karelerine dönüştürür (canlı modda saniyede 3 örnek). Tespit, [`collab/streams.json`](collab/streams.json) dosyasında her kamera için belirlenen ilgi bölgesinde çalışır.
-2. YOLOX-S (ONNX, `onnxruntime-node`) otomobilleri, motosikletleri, otobüsleri ve kamyonları tespit eder. Güven skoru 0.3'ün altında kalan kutular elenir.
+1. `ffmpeg-static` HLS akışını RGB karelerine dönüştürür (canlı modda saniyede 10 örnek, `VIDEO_FPS`). Tespit, [`collab/streams.json`](collab/streams.json) dosyasında her kamera için belirlenen ilgi bölgesinde çalışır.
+2. YOLOX-tiny (ONNX, `onnxruntime-node`; `YOLOX_MODEL=s|tiny|nano`) otomobilleri, motosikletleri, otobüsleri ve kamyonları tespit eder. Güven skoru 0.3'ün altında kalan kutular elenir. Demo bilgisayarında YOLOX-S kare başına ~270 ms, tiny ~80 ms sürer; bu sayede saniyede 10 kare gerçek zamanlı işlenir. Kayıtlı altı adet 30 saniyelik klipte tiny (saniyede 10 kare), çevrimdışı YOLOX-S (saniyede 15 kare) referansına klip başına ortalama 0.8 araç farkla yaklaştı (`npm -w oracle run eval:count`).
 3. [`client/src/counting.ts`](client/src/counting.ts) dosyasındaki ortak takip kodu, kutu merkezlerini en yakın araç izleriyle eşleştirir ve eşit uzaklıkta her seferinde aynı kuralla seçim yapar. Birkaç örnek boyunca eşleşmeyen izleri bırakır. Bir izin merkezi sayım çizgisini geçtiğinde o iz bir kez sayılır. Çizgi, eksenlerden birine paralel olabilir veya şeritlerin üzerinden geçen `line: [x1, y1, x2, y2]` doğru parçası olarak tanımlanabilir.
 4. `recount(evidence)` aynı kodu tarayıcıda yayımlanan kutular üzerinde çalıştırır. Böylece herkes zincirdeki sayımı yeniden yapabilir.
 
@@ -193,6 +195,8 @@ CLUSTER=devnet npm -w oracle start                              # yedek: projeye
 ```
 
 `live:video` seçenekleri: `--publish` kanıtı `evidence` dalında arşivler (push yetkisi gerekir), `--tunnel ssh|cloudflared` sayım akışını dışarıya açar, `--camera <id>` tek kamerayla sınırlar. Diğer seçenekler `--bet-secs`, `--count-secs`, `--range-width` ve `--rounds N`. `npm -w oracle run live:video -- --file app/public/clips/nyc-d.mp4` komutu, sayım hattını çevrimdışı denemek için kullanılır.
+
+RPC: Oracle ve botlar `RPC_URL` değerini git'e girmeyen `.env` dosyasından okur. Biz bir [Helius](https://www.helius.dev/) devnet adresi kullanıyoruz (`https://devnet.helius-rpc.com/?api-key=…`); `scripts/show.sh` bu değeri yükler. Herkese açık devnet RPC'de HTTP 429 hız sınırları yeni turları ~45 saniyeye kadar geciktiriyor, ücret ve ödeme işlemlerini düşürüyordu. Helius ile yeni tur, sonuçlandırmadan yaklaşık 2 saniye sonra açılıyor. Web uygulaması herkese açık devnet RPC'yi kullanır ve 429 yanıtlarında bekleyip yeniden dener.
 
 Program yükseltmeleri: Herkese açık devnet RPC, toplu yüklemelere hız sınırı uygular (HTTP 429). Bu yüzden `npx tsx oracle/src/upload-buffer.ts` program tamponunu hız sınırına uyarak parça parça yazar ve doğrular. Ardından `solana program deploy --buffer keys/deploy-buffer.json --program-id target/deploy/traffic_bet-keypair.json --url devnet --use-rpc` dağıtımı tamamlar.
 
@@ -248,6 +252,18 @@ Solana sürüm 0 işlemlerini destekleyen bir Wallet Standard cüzdanını devne
 ## Hackathon sırasında geliştirildi
 
 Bu depodaki her şey Dev3pack Solana hackathon'u (27–29 Kasım 2026) sırasında yazıldı. Önceden hazırlanmış proje kodu yoktu. Projede Anchor, `@solana/kit`, Codama, LiteSVM, YOLOX ve hls.js kullanıldı. Kodu, proje sahibinin yönlendirmesiyle yapay zekâ kodlama ajanları Claude (teknik lider) ve Codex (geliştirici) yazdı.
+
+Etkinlik sırasında eklenen öne çıkan özellikler:
+
+- **Otomatik ödeme.** İzinsiz çağrılabilen `payout` talimatı, bir bahsin kazancını (ya da iadesini) ve hesap kirasını yalnızca `bet.owner`'a gönderir. Oracle itiraz süresi bitince bunu her bahis için çağırır; kazananın "claim" yapmasına gerek kalmaz. `claim` yedek olarak durur.
+- **Gerçek zamanlı sayım.** Sayım artık saniyede 10 karede YOLOX-tiny ile yapılıyor (önceden saniyede 3 karede YOLOX-S). Model, kayıtlı klipler üzerinde çevrimdışı ölçüm düzeneğiyle (`npm -w oracle run eval:count`) seçildi. Sitedeki oynatıcı, oracle'ın yayında okuduğu noktayla hizalı; sayaç, araç ekranda çizgiyi geçtiği anda artar.
+- **2 ülkede 18 canlı kamera.** Louisiana DOTD otoyolları ve Yogyakarta (Endonezya) şehir kavşakları. Sayım çizgilerinin hepsini proje sahibi işaretleme sayfasında çizdi. İzleyicinin kendi ülkesindeki kameralar gizlenir.
+- **Oyun ekranı.** Kamera ve bahis paneli yan yana durur. Turlar arasında Crossline logo animasyonu oynar, harita her yeni kameraya uçar. Sonuç kartında kazanan taraf, cüzdanın kazanıp kaybettiği, tur kanıtı linki ve paylaş butonu bulunur. Ses ve titreşim isteğe bağlıdır: geri sayım bipleri ve sayılan her araç için bir tık sesi.
+- **Tur kanıtı.** Canlı turların kanıt sayfasında tespitlerin kutulu tekrarı, kanıt özeti ve tarayıcıda yeniden sayım bulunur.
+- **Liderlik tablosu.** Sonuçlanan her tur liderlik tablosunu günceller; demo botlar ayrıca işaretlenir.
+- **Ekonomi.** Turda hem kazanan hem kaybeden varsa %2 kesinti alınır. Bunun %20'si kamera sahibine, %80'i hazineye gider. Ana sayfa bu modeli anlatır.
+- **Altyapı.** Oracle ve botlar özel bir Helius devnet RPC'si kullanır (`RPC_URL`, git'e girmeyen `.env` dosyasında). Web uygulaması herkese açık RPC'nin 429 yanıtlarında bekleyip yeniden dener.
+- **Sunum.** Arayüz İngilizce ve Türkçe, açık ve koyu temalıdır. Demo videoları (İngilizce, Türkçe ve Türkçe altyazılı İngilizce) `demo/` klasöründeki betiklerle üretilir.
 
 ## Kaynaklar ve sorumluluk açıklaması
 

@@ -7,6 +7,8 @@ set -u
 cd "$(dirname "$0")/.."
 LOGS="${CROSSLINE_LOGS:-/c/Users/hasan/crossline-logs}"
 mkdir -p "$LOGS"
+# A private RPC (e.g. Helius devnet) from the gitignored .env, if set; otherwise the public devnet RPC.
+if [ -f .env ] && grep -q "^RPC_URL=" .env; then export "$(grep -m1 "^RPC_URL=" .env)"; fi
 stop() {
   powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { (\$_.Name -eq 'node.exe' -and \$_.CommandLine -match 'live-video|replay-show|bots') -or \$_.Name -eq 'ssh.exe' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" > /dev/null 2>&1
   sleep 2

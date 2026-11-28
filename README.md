@@ -126,6 +126,8 @@ treasury share = fee - host share
 
 Void rounds, and settled rounds where nobody bet on the winning outcome, refund every stake. If every bet is on the winning outcome, winners get their stakes back and no fee is taken.
 
+Payouts are automatic. After the challenge window the oracle calls the permissionless `payout` instruction for every bet of the round, four per transaction. The payout and the bet account's rent go only to `bet.owner`, and closing the account prevents a second payment. `claim` stays as a manual fallback. `npm -w oracle run payout:sweep` pays any older unpaid bets. The demo configuration uses `fee_bps` 200 (2%) and `host_share_bps` 2000 (20% of the fee to the camera host); `npm -w oracle run set:host-share -- --bps <n>` changes the share.
+
 ### Events and errors
 
 Events: `CameraRegistered`, `CameraStatusChanged`, `RoundCreated` (with `range_lo`, `range_hi`), `BetPlaced`, `RoundSettled`, `RoundVoided`, `Claimed`, `FeeCollected`. Custom errors start at 6000 (`Unauthorized`, `FeeTooHigh`, `InvalidChallengeWindow`, `InvalidCamera`, `InvalidSchedule`, `RoundNotOpen`, `BettingClosed`, `BetTooSmall`, `WindowNotOver`, `SettleDeadlinePassed`, `DeadlineNotPassed`, `CannotVoid`, `ChallengeWindowActive`, `RoundStillOpen`, `NoFeeToCollect`, `InvalidCountry`, `CameraNotApproved`, `HostCannotBet`, `HostShareTooHigh`, `InvalidRange`, `MathOverflow`); the exact codes are in `idl/traffic_bet.json`.
@@ -144,8 +146,8 @@ Events: `CameraRegistered`, `CameraStatusChanged`, `RoundCreated` (with `range_l
 
 ## Vehicle counting
 
-1. `ffmpeg-static` decodes the HLS stream into RGB frames (3 samples per second in live mode). Detection runs on the region of interest set per camera in [`collab/streams.json`](collab/streams.json).
-2. YOLOX-S (ONNX, `onnxruntime-node`) detects cars, motorcycles, buses and trucks; boxes below 0.3 confidence are dropped.
+1. `ffmpeg-static` decodes the HLS stream into RGB frames (10 samples per second in live mode, `VIDEO_FPS`). Detection runs on the region of interest set per camera in [`collab/streams.json`](collab/streams.json).
+2. YOLOX-tiny (ONNX, `onnxruntime-node`; `YOLOX_MODEL=s|tiny|nano`) detects cars, motorcycles, buses and trucks, and boxes below 0.3 confidence are dropped. On the demo PC YOLOX-S takes ~270 ms a frame and tiny ~80 ms, which allows 10 fps in real time. On six recorded 30 s clips, tiny at 10 fps came within 0.8 vehicles per clip of an offline YOLOX-S 15 fps reference (`npm -w oracle run eval:count`).
 3. The shared tracker in [`client/src/counting.ts`](client/src/counting.ts) matches box centres to tracks by nearest distance (deterministic tie-breaking), drops tracks after missed samples, and counts a track once when its centre crosses the counting line. The line is either an axis-aligned position or a segment `line: [x1, y1, x2, y2]` laid across the lanes.
 4. `recount(evidence)` runs the same code in the browser on the published boxes, so anyone can reproduce the on-chain count.
 
@@ -193,6 +195,8 @@ CLUSTER=devnet npm -w oracle start                              # fallback: roun
 ```
 
 `live:video` flags: `--publish` archives evidence on the `evidence` branch (needs push access), `--tunnel ssh|cloudflared` exposes the count feed, `--camera <id>` limits to one camera, `--bet-secs`, `--count-secs`, `--range-width`, `--rounds N`. `npm -w oracle run live:video -- --file app/public/clips/nyc-d.mp4` is an offline dry run of the counting pipeline.
+
+RPC: the oracle and the bots read `RPC_URL` from the git-ignored `.env`. We use a [Helius](https://www.helius.dev/) devnet endpoint (`https://devnet.helius-rpc.com/?api-key=…`); `scripts/show.sh` loads it. With the public devnet RPC, HTTP 429 rate limits delayed new rounds by up to ~45 s and failed fee and payout transactions; on Helius a new round opens about 2 s after settlement. The web app uses the public devnet RPC and retries 429 responses with backoff.
 
 Program upgrades: the public devnet RPC rate-limits bulk uploads (HTTP 429), so `npx tsx oracle/src/upload-buffer.ts` writes the program buffer in throttled chunks and verifies it, then `solana program deploy --buffer keys/deploy-buffer.json --program-id target/deploy/traffic_bet-keypair.json --url devnet --use-rpc` finishes the deployment.
 
@@ -248,6 +252,18 @@ Use a Wallet Standard wallet that supports Solana version 0 transactions, set to
 ## Built during the hackathon
 
 Everything in this repository was written during the Dev3pack Solana hackathon (27–29 November 2026); there was no pre-existing project code. The build uses Anchor, `@solana/kit`, Codama, LiteSVM, YOLOX and hls.js. The AI coding agents Claude (lead) and Codex (builder) wrote the code, directed by the project owner.
+
+Highlights added during the event:
+
+- **Automatic payouts.** A permissionless `payout` instruction sends a bet's winnings (or refund) and its account rent only to `bet.owner`. The oracle calls it for every bet once the challenge window ends, so winners never have to claim. `claim` remains as a fallback.
+- **Real-time counting.** YOLOX-tiny at 10 frames per second (it was YOLOX-S at 3 fps), chosen with the offline harness `npm -w oracle run eval:count` on recorded clips. The site's player is aligned with the oracle's position in the stream, so the counter ticks as a vehicle crosses on screen.
+- **18 live cameras in 2 countries.** Louisiana DOTD interstates and Yogyakarta (Indonesia) city intersections. Every counting line was drawn by the owner on a marking page. Cameras in the viewer's own country are hidden.
+- **Game screen.** The camera and bet panel sit side by side. A Crossline logo bumper plays between rounds, and the map flies to each new camera. The result card shows the winning side, the wallet's win or loss, a link to the round proof, and a share button. Sounds and vibration are optional: countdown beeps and a tick per counted vehicle.
+- **Round proof.** Live rounds have a proof page with a boxed replay of the detections, the evidence hash and a browser recount.
+- **Leaderboard.** Every settled round updates a leaderboard; demo bots are marked.
+- **Economics.** A 2% fee is taken only when a round has both winners and losers. 20% of it goes to the camera host, 80% to the treasury. The landing page explains the model.
+- **Infrastructure.** The oracle and bots use a private Helius devnet RPC (`RPC_URL` in the git-ignored `.env`). The web app retries public-RPC 429 responses with backoff.
+- **Presentation.** The interface is in English and Turkish, with light and dark themes. Demo videos (English, Turkish, and English with Turkish subtitles) are built by the scripts in `demo/`.
 
 ## Credits and disclaimer
 
