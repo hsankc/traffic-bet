@@ -7,8 +7,10 @@
 //
 // Usage: CLUSTER=devnet npm -w oracle run live:video [-- --publish --rounds 0 --range-width 1 --port 8787]
 //        npm -w oracle run live:video -- --file app/public/clips/nyc-d.mp4   (offline dry run, no chain)
+import { spawn } from 'node:child_process';
 import { createServer, type ServerResponse } from 'node:http';
 import { basename, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   CameraStatus, DEFAULT_PARAMS, fetchAllMaybeCamera, fetchConfig, fetchMaybeRound, findCameraPda,
   findConfigPda, findRoundPda, getCollectFeeInstructionAsync, getCreateRoundInstructionAsync,
@@ -64,10 +66,17 @@ type ShowEvent =
 const clients = new Set<ServerResponse>();
 const lastEvent: Partial<Record<ShowEvent['type'], ShowEvent>> = {};
 
+/** Counts are plain `data:` messages {round, camera, count, t}; round and result are named SSE events. */
+function frame(event: ShowEvent) {
+  if (event.type === 'count') {
+    return `data: ${JSON.stringify({ round: event.id, camera: event.camera, count: event.count, t: event.t })}\n\n`;
+  }
+  return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+}
+
 function emit(event: ShowEvent) {
   lastEvent[event.type] = event;
-  const line = `data: ${JSON.stringify(event)}\n\n`;
-  for (const client of clients) client.write(line);
+  for (const client of clients) client.write(frame(event));
 }
 
 function startFeed() {
@@ -84,13 +93,41 @@ function startFeed() {
     }
     response.writeHead(200, { ...headers, 'Content-Type': 'text/event-stream', Connection: 'keep-alive' });
     response.write('retry: 2000\n\n');
-    for (const event of Object.values(lastEvent)) response.write(`data: ${JSON.stringify(event)}\n\n`);
+    for (const event of Object.values(lastEvent)) response.write(frame(event));
     clients.add(response);
     request.on('close', () => clients.delete(response));
   });
   setInterval(() => { for (const client of clients) client.write(': keepalive\n\n'); }, 15_000).unref();
   server.listen(PORT, '127.0.0.1');
   log(`live count feed on http://127.0.0.1:${PORT}/events (read-only, local only)`);
+}
+
+/**
+ * Optional Cloudflare quick tunnel to the local SSE port ONLY (nothing else on this PC is exposed).
+ * The public URL is written to the evidence branch as live/endpoint.json for the web app to find.
+ */
+function startTunnel() {
+  const binary = process.env.CLOUDFLARED ?? fileURLToPath(new URL('../bin/cloudflared.exe', import.meta.url));
+  const launch = () => {
+    const child = spawn(binary, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${PORT}`], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let announced = false;
+    let buffer = '';
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      buffer = (buffer + chunk).slice(-4000);
+      const url = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(buffer)?.[0];
+      if (!url || announced) return;
+      announced = true;
+      log(`tunnel up: ${url} (only /events and /state, read-only)`);
+      void publishFiles([{ path: 'live/endpoint.json', data: JSON.stringify({ sse: `${url}/events`, updatedAt: nowSecs() }) }],
+        { message: 'Update live count endpoint' }).catch(error => log(`endpoint publish failed: ${(error as Error).message.slice(0, 80)}`));
+    });
+    child.on('error', error => log(`tunnel: ${error.message}`));
+    child.on('close', code => {
+      log(`tunnel stopped (${code}), restarting in 5 s`);
+      setTimeout(launch, 5000);
+    });
+  };
+  launch();
 }
 
 // ---- capture + detection -----------------------------------------------------------------------------
@@ -234,6 +271,7 @@ async function runShow(streams: TrafficStream[]) {
   const publish = process.argv.includes('--publish');
   if (publish) await syncEvidence();
   startFeed();
+  if (publish && process.argv.includes('--tunnel')) startTunnel();
   const detector = await createYoloxDetector(4);
 
   let lastId = -1n;

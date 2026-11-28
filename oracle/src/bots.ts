@@ -6,7 +6,7 @@
 import { lamports } from '@solana/kit';
 import { getTransferSolInstruction } from '@solana-program/system';
 import {
-  fetchAllMaybeRound,
+  fetchMaybeRound,
   fetchConfig,
   fetchMaybeBet,
   findBetPda,
@@ -54,9 +54,9 @@ async function tick() {
   const count = config.data.roundCount;
   if (count === 0n) return;
   // One batched read of the newest rounds (live mode keeps several open at once).
-  const ids = Array.from({ length: Number(count > 16n ? 16n : count) }, (_, i) => count - BigInt(i + 1));
+  const ids = Array.from({ length: Number(count > 8n ? 8n : count) }, (_, i) => count - BigInt(i + 1));
   const pdas = await Promise.all(ids.map((id) => findRoundPda(id)));
-  const rounds = await fetchAllMaybeRound(operator.rpc, pdas);
+  const rounds = await Promise.all(pdas.map(async (pda) => fetchMaybeRound(operator.rpc, pda).catch(() => ({ exists: false as const }))));
   const now = BigInt(nowSecs());
 
   for (const bot of bots) {
@@ -71,7 +71,7 @@ async function tick() {
       if (list.includes(id) || Math.random() > BET_CHANCE) continue;
       const [bet] = await findBetPda({ round: pdas[i], owner: me });
       if ((await fetchMaybeBet(bot.rpc, bet)).exists) { list.push(id); continue; }
-      const side = Math.random() < 0.5 ? Side.Under : Side.Over;
+      const side = [Side.Under, Side.Range, Side.Over][Math.floor(Math.random() * 3)];
       const amount = STAKES[Math.floor(Math.random() * STAKES.length)];
       await bot.sendTransaction([
         await getPlaceBetInstructionAsync({ bettor: bot.payer, round: pdas[i], side, amount }),
