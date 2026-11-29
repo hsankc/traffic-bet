@@ -153,3 +153,11 @@ Open problems: Demo video link remains TODO; use the TfL live round when availab
 - Short detector timings, ms/frame at 4/8/12/14 threads were 148.0/214.7/298.8/538.3 for S and 156.5/113.8/115.9/166.1 for tiny. Gambiran counted 5 with tiny/v2 at IoU 0.45, 0.55 and 0.65.
 - Open: no human totals in `eval/truth.json`. Accuracy and MAE are unmeasured. The 6-thread reserve cleared the cutoff by 0.75 ms/frame on these recordings. Live adoption is the lead's decision.
 - Changed code type-checks. The full oracle check reports TS2339 in `oracle/src/payout-sweep.ts:20` on `MaybeAccount.data`.
+
+RT1: rebuilt README.tr.md from current README.md with synchronized structure and Turkish headings/prose; protected code, links, paths and diagrams preserved. Verify rendering if needed.
+
+## RT2 - Turkish README
+- Files: README.tr.md, collab/HANDOFF.md.
+- Review: open README.tr.md in a Markdown preview. No setup or commands are required.
+- Checked: source structure, protected literals and code blocks, Mermaid structure, and all 16 in-page targets. The language switch points to README.md.
+- Open: GitHub preview was not rendered.
