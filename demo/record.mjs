@@ -9,7 +9,7 @@ import { lang, encode, fps, framesFor, liveUrl, out, scenePath, scenes, seconds,
 
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const viewport = { width: 1920, height: 1080, deviceScaleFactor: 1 };
-const recordings = ['intro', 'landing', 'live', 'wallet', 'replay', 'proof', 'cameras', 'host', 'how'];
+const recordings = ['intro', 'landing', 'live', 'wallet', 'replay', 'history', 'proof', 'explorer', 'leaderboard', 'cameras', 'host', 'how'];
 const timeout = 90_000;
 
 async function scroll(page, selector, duration, hold = 1000, align = 24) {
@@ -154,7 +154,7 @@ async function showLive(page, roundId, duration, requireSlip) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { base: { type: 'string' }, 'browser-url': { type: 'string' }, only: { type: 'string' } } });
+  const { values } = parseArgs({ options: { base: { type: 'string' }, 'browser-url': { type: 'string' }, only: { type: 'string' }, 'proof-round': { type: 'string' } } });
   const base = new URL(values.base ?? liveUrl);
   if (base.searchParams.get('mock') === '1') throw new Error('Use the live app for this DEMO recording');
   const browserURL = values['browser-url'];
@@ -219,22 +219,31 @@ async function main() {
       await shot('replay');
     }
 
+    if (want('history')) {
+      await go('/rounds', '.round-row2');
+      await shot('history', (duration) => scroll(page, null, duration * 1000 - 3500, 1500));
+    }
     if (want('proof')) {
-    await go('/rounds', '.round-row');
-    if (!roundId) roundId = await page.$eval('.round-row', (a) => (a.getAttribute('href') || '').match(/(\d+)$/)?.[1] || '');
-    const row = await page.waitForFunction((id) => Array.from(document.querySelectorAll('.round-row')).some((link) =>
-      link.getAttribute('href')?.endsWith(`/rounds/${id}`)
-      && ['Settled', 'Payouts open', 'Sonuçlandı', 'Ödemeler açık'].includes(link.querySelector('.phase')?.textContent?.trim())),
-    { timeout }, roundId);
-    await row.dispose();
-    await page.locator(`.round-row[href$="/rounds/${roundId}"]`).click();
-    const checks = await page.waitForFunction(() => {
-      // Source commitment, evidence hash and vehicle count, each with both sides shown (any UI language).
-      const displayed = [...document.querySelectorAll('.proof-checks .check')];
-      return displayed.filter((check) => check.querySelectorAll('dd code').length >= 2).length >= 3;
-    }, { timeout: 30_000 }).catch(() => { console.warn(`Round ${roundId}: proof comparisons did not load; recording the page as it is`); });
-    await checks?.dispose();
-    await shot('proof', (duration) => scroll(page, '.proof-fields', duration * 1000 - 7500, 5000, 400));
+      const proofRound = values['proof-round'] ?? roundId;
+      await go(`/rounds/${proofRound}`, 'main');
+      const checks = await page.waitForFunction(() => {
+        const displayed = [...document.querySelectorAll('.proof-checks .check')];
+        return displayed.filter((check) => check.querySelectorAll('dd code').length >= 2).length >= 3;
+      }, { timeout: 30_000 }).catch(() => { console.warn(`Round ${proofRound}: proof comparisons did not load; recording the page as it is`); });
+      await checks?.dispose();
+      await delay(1500);
+      await shot('proof', (duration) => scroll(page, null, duration * 1000 - 4000, 2500));
+    }
+    if (want('explorer')) {
+      const response = await page.goto('https://explorer.solana.com/address/DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D?cluster=devnet', { waitUntil: 'networkidle2', timeout: 60_000 }).catch(() => undefined);
+      if (!response) console.warn('Explorer did not finish loading');
+      await delay(2500);
+      await shot('explorer', (duration) => scroll(page, null, duration * 1000 - 3000, 2000));
+    }
+    if (want('leaderboard')) {
+      await go('/leaderboard', 'main');
+      await delay(2500);
+      await shot('leaderboard', (duration) => scroll(page, null, duration * 1000 - 3000, 1500));
     }
 
     if (want('cameras')) {
@@ -247,7 +256,7 @@ async function main() {
     }
     if (want('how')) {
       await go('/how', '.trust');
-      await shot('how');
+      await shot('how', (duration) => scroll(page, '.tech', duration * 1000 - 3000, 1500, 80));
     }
   } finally {
     if (browserURL) {

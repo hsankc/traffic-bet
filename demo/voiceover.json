@@ -1,57 +1,83 @@
 [
   {
+    "id": "trailer",
+    "text": "",
+    "minSeconds": 7.5,
+    "silent": true
+  },
+  {
     "id": "intro",
-    "text": "Predict how many vehicles cross a line on a live traffic camera.",
+    "text": "Every day, millions of cars cross a line. Crossline lets you bet on how many: live, fair, and settled on Solana.",
     "minSeconds": 6
   },
   {
     "id": "landing",
-    "text": "A new round starts about once a minute. The camera changes between rounds, so the game posts a fresh range based on recent traffic at the next location.",
-    "minSeconds": 14
+    "text": "Each round runs on a real public traffic camera, from Louisiana interstates to city intersections in Yogyakarta. A new round opens about every ninety seconds.",
+    "minSeconds": 10
   },
   {
     "id": "live",
-    "text": "Under means below the posted range, Range includes both ends, and Over means above it. Each outcome has its own pari-mutuel pool, held in a program-owned escrow on Solana.",
-    "minSeconds": 14
+    "text": "Pick Under, Range or Over. Every outcome has its own pari-mutuel pool in a program-owned escrow, and betting closes by the chain clock, so nobody can bet late.",
+    "minSeconds": 10
   },
   {
     "id": "wallet",
-    "text": "To play, connect a Solana wallet, pick Range, choose a stake and place the bet. It confirms on devnet in about a second, and the bet appears in the live feed.",
-    "minSeconds": 14
+    "text": "Connect any Solana wallet, choose a side and a stake. The bet is a real devnet transaction that confirms in about a second.",
+    "minSeconds": 9
   },
   {
     "id": "replay",
-    "text": "After betting closes, the oracle counts thirty seconds of video. This recorded daytime replay shows how. An AI detector finds each vehicle, a tracker follows it, and the counter adds one when it crosses the gold line. Five vehicles cross, so Range wins. The oracle posts the count and its evidence hash to Solana, and winners share the pool.",
-    "minSeconds": 24
+    "text": "When betting closes, computer vision takes over. The oracle decodes the camera stream, runs YOLOX object detection eight times a second, and a tracker counts each vehicle once as it crosses the gold line.",
+    "minSeconds": 17
+  },
+  {
+    "id": "history",
+    "text": "Every round lives on-chain: the camera, the range, the pools, the count and the result.",
+    "minSeconds": 7
   },
   {
     "id": "proof",
-    "text": "The source commitment fixes the camera and betting cutoff before bets open. The browser hashes the published evidence and recounts the detection boxes with the same counting rules. Both results can be compared with the round on Solana.",
-    "minSeconds": 15
+    "text": "Open any round and verify it yourself. Your browser downloads the public evidence, checks its hash against the chain, replays the boxes and recounts.",
+    "minSeconds": 11
+  },
+  {
+    "id": "explorer",
+    "text": "This is the Anchor program on Solana devnet. Escrow, timing, settlement and the fee split all live here, in public.",
+    "minSeconds": 9
+  },
+  {
+    "id": "leaderboard",
+    "text": "After a short challenge window, the program pays winners straight to their wallets.",
+    "minSeconds": 6
   },
   {
     "id": "cameras",
-    "text": "These are real Louisiana Department of Transportation and Development public traffic cameras. Each round uses one feed.",
-    "minSeconds": 8
+    "text": "Eighteen live cameras in two countries. Cameras in your own country are hidden, so nobody bets on the road outside their window.",
+    "minSeconds": 7
   },
   {
     "id": "host",
-    "text": "Camera hosts register a feed for admin approval. Hosts earn fifty percent of the fee when a round collects one. The program blocks the host wallet from betting on its own camera.",
-    "minSeconds": 8
+    "text": "Anyone can host a camera and earn twenty percent of every round fee, but never bet on it.",
+    "minSeconds": 6
   },
   {
     "id": "how",
-    "text": "During the challenge window, the admin can void a disputed round and each player can claim a full refund.",
-    "minSeconds": 8
+    "text": "Under the hood: a Rust program with fifteen tests, a TypeScript oracle, ONNX Runtime for vision, a React app, and Helius for RPC.",
+    "minSeconds": 11
   },
   {
     "id": "why",
-    "text": "Fast confirmations help bets reach the cutoff. Sub-cent fees make small stakes practical. The program holds the stakes without a custodian and enforces payouts and refunds. Anyone can audit the round on-chain.",
-    "minSeconds": 14
+    "text": "Why Solana? Sub-second confirmations make one-minute rounds possible, sub-cent fees make small stakes practical, and no custodian ever holds the money.",
+    "minSeconds": 11
+  },
+  {
+    "id": "future",
+    "text": "What's next. Today the vision model runs on our own machine. With a GPU server it runs around the clock, Byte agents can play through an open API, and verified counts become traffic data for cities.",
+    "minSeconds": 13.6
   },
   {
     "id": "closing",
-    "text": "Explore the live app, source code, and devnet program. This demo uses test SOL only.",
-    "minSeconds": 8
+    "text": "Scan the code and place your first bet. Crossline: bet on the world's traffic. Watch the count.",
+    "minSeconds": 12
   }
 ]

@@ -7,14 +7,14 @@ import { existsSync } from 'node:fs';
 
 const en = JSON.parse(await readFile(path.join(demo, 'voiceover.json'), 'utf8'));
 const tr = new Map(JSON.parse(await readFile(path.join(demo, 'voiceover.tr.json'), 'utf8')).map((s) => [s.id, s.text]));
-const cards = new Set(['title', 'why', 'closing']);
+const cards = new Set(['trailer', 'how', 'why', 'future', 'closing']);
 
 // Same timeline as build.mjs: scenes overlap by one transition; narration starts after it.
 let cursor = 0;
 const cues = [];
-for (const [index, { id, minSeconds }] of en.entries()) {
+for (const [index, { id, minSeconds, silent }] of en.entries()) {
   if (id === 'wallet' && !existsSync(scenePath(id))) continue;
-  const voice = await seconds(voicePath(id));
+  const voice = silent ? 0 : await seconds(voicePath(id));
   const frames = framesFor(minSeconds, voice);
   const start = index === 0 ? 0.3 : cursor + TRANSITION;
   cursor += frames / fps - TRANSITION;
@@ -55,8 +55,8 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Sub,Segoe UI Semibold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,0,0,0,0,100,100,0,0,3,10,0,2,240,240,138,162
-Style: Card,Segoe UI Semibold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,0,0,0,0,100,100,0,0,3,10,0,2,240,240,90,162
+Style: Sub,Segoe UI Semibold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,0,0,0,0,100,100,0,0,3,10,0,2,240,240,152,162
+Style: Card,Segoe UI Semibold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,0,0,0,0,100,100,0,0,3,10,0,2,240,240,56,162
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
