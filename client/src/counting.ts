@@ -17,6 +17,8 @@ export interface EvidenceFrame {
 }
 
 export interface CountParams {
+  /** Omitted in legacy evidence. Selects velocity-predicted box matching for new DEMO rounds. */
+  tracker?: 'v1' | 'iou-v2';
   /** 'y' = horizontal line at y = pos * height; 'x' = vertical line at x = pos * width. */
   axis: 'x' | 'y';
   pos: number;
@@ -83,6 +85,14 @@ interface Track {
   missed: number;
   hits: number;
   counted: boolean;
+  motion?: { w: number; h: number; vx: number; vy: number };
+}
+
+function predictedIou(cx: number, cy: number, w: number, h: number, [x, y, bw, bh]: Box) {
+  const iw = Math.max(0, Math.min(cx + w / 2, x + bw) - Math.max(cx - w / 2, x));
+  const ih = Math.max(0, Math.min(cy + h / 2, y + bh) - Math.max(cy - h / 2, y));
+  const area = iw * ih;
+  return area > 0 ? area / (w * h + bw * bh - area) : 0;
 }
 
 export function trackAndCount(
@@ -95,6 +105,7 @@ export function trackAndCount(
   const maxDist = params.maxStep * diagonal;
   const mergeDist = params.mergeDist * diagonal;
   const anchorOffset = params.anchor === 'bottom' ? 1 : 0.5;
+  const v2 = params.tracker === 'iou-v2';
   const segment = params.line
     ? { ax: params.line[0] * width, ay: params.line[1] * height, bx: params.line[2] * width, by: params.line[3] * height }
     : undefined;
@@ -130,15 +141,20 @@ export function trackAndCount(
   for (const frame of frames) {
     const centers = frame.boxes.map(([x, y, w, h]) => [x + w / 2, y + h / 2, y + h * anchorOffset] as const);
 
-    // Greedy nearest matching in a fixed order: distance, then track id, then box index.
-    const pairs: { d: number; ti: number; bi: number }[] = [];
+    // Positive overlap takes priority. Zero-overlap pairs use the nearest eligible centre.
+    const pairs: { iou: number; d: number; ti: number; bi: number }[] = [];
     tracks.forEach((track, ti) => {
+      const { motion } = track;
+      const steps = track.missed + 1;
+      const px = motion ? track.cx + motion.vx * steps : track.cx;
+      const py = motion ? track.cy + motion.vy * steps : track.cy;
       centers.forEach(([cx, cy], bi) => {
-        const d = Math.hypot(cx - track.cx, cy - track.cy);
-        if (d <= maxDist) pairs.push({ d, ti, bi });
+        const iou = motion ? predictedIou(px, py, motion.w, motion.h, frame.boxes[bi]) : 0;
+        const d = iou > 0 ? 0 : Math.hypot(cx - px, cy - py);
+        if (iou > 0 || d <= maxDist) pairs.push({ iou, d, ti, bi });
       });
     });
-    pairs.sort((a, b) => a.d - b.d || tracks[a.ti].id - tracks[b.ti].id || a.bi - b.bi);
+    pairs.sort((a, b) => b.iou - a.iou || a.d - b.d || tracks[a.ti].id - tracks[b.ti].id || a.bi - b.bi);
 
     const boxTrack: number[] = new Array(centers.length).fill(0);
     const trackUsed = new Array(tracks.length).fill(false);
@@ -154,10 +170,16 @@ export function trackAndCount(
         track.counted = true;
         // A vehicle split into two blobs crosses twice at nearly the same place and time.
         const along = alongOf(cx, anchorY);
-        const duplicate = crossings.some(
+        const duplicate = !v2 && crossings.some(
           (c) => frame.t - c.t <= params.mergeSecs && Math.abs(alongOf(c.x, c.y) - along) <= mergeDist,
         );
         if (!duplicate) crossings.push({ t: frame.t, trackId: track.id, x: cx, y: anchorY });
+      }
+      if (track.motion) {
+        track.motion.vx = (cx - track.cx) / (track.missed + 1);
+        track.motion.vy = (cy - track.cy) / (track.missed + 1);
+        track.motion.w = frame.boxes[bi][2];
+        track.motion.h = frame.boxes[bi][3];
       }
       track.cx = cx;
       track.cy = cy;
@@ -174,7 +196,8 @@ export function trackAndCount(
       if (boxTrack[bi] === 0) {
         const id = nextId++;
         boxTrack[bi] = id;
-        tracks.push({ id, cx, cy, anchorY, missed: 0, hits: 1, counted: false });
+        const motion = v2 ? { w: frame.boxes[bi][2], h: frame.boxes[bi][3], vx: 0, vy: 0 } : undefined;
+        tracks.push({ id, cx, cy, anchorY, missed: 0, hits: 1, counted: false, motion });
       }
     });
     trackIds.push(boxTrack);

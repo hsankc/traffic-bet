@@ -101,9 +101,63 @@ for (const clipId of ['highway-a', 'istanbul-e', 'nyc-d']) {
     const path = new URL(`../../app/public/evidence/${clipId}.json`, import.meta.url);
     const evidence = JSON.parse(await readFile(path, 'utf8')) as Evidence;
 
-    assert.equal(recount(evidence).count, evidence.count);
+    assert.equal(evidence.params.tracker, undefined);
+    const legacy = recount(evidence);
+    assert.equal(legacy.count, evidence.count);
+    assert.deepEqual(legacy.crossings, evidence.crossings);
+    assert.deepEqual(recount({ ...evidence, params: { ...evidence.params, tracker: 'v1' } }), legacy);
   });
 }
+
+const v2: CountParams = { ...horizontal, tracker: 'iou-v2', line: [0.2, 0.5, 0.8, 0.5] };
+
+test('iou-v2 counts close side-by-side tracks crossing the segment together', () => {
+  const frames = [
+    at(0, boxAt(30, 44), boxAt(33, 44)),
+    at(0.1, boxAt(33, 48), boxAt(30, 48)),
+    at(0.2, boxAt(30, 52), boxAt(33, 52)),
+  ];
+  const result = trackAndCount(frames, frameSize, v2);
+  assert.deepEqual(result.trackIds, [[1, 2], [2, 1], [1, 2]]);
+  assert.deepEqual(result.crossings.map(c => c.trackId), [1, 2]);
+});
+
+test('iou-v2 counts close followers at the same point in consecutive samples', () => {
+  const frames = [42, 44, 48, 52, 56].map((y, i) =>
+    at(i / 10, [29, y - 5, 2, 10, 1], [29, y - 10, 2, 10, 1]));
+  const result = trackAndCount(frames, frameSize, v2);
+  assert.equal(result.count, 2);
+});
+
+test('iou-v2 gives predicted overlap priority over a nearer zero-overlap match', () => {
+  const frames = [
+    at(0, [20, 40, 20, 8, 1], boxAt(39, 52)),
+    at(1, [34, 43, 12, 8, 1]),
+  ];
+  // Track 2 is closer to the new centre, but only track 1 overlaps the box.
+  // A positive IoU is eligible even when its centre displacement exceeds maxStep.
+  assert.deepEqual(trackAndCount(frames, frameSize, { ...v2, maxStep: 0.04 }).trackIds, [[1, 2], [1]]);
+});
+
+test('iou-v2 counts one vehicle when its box splits into two fragments on the next frame', () => {
+  const frames = [
+    at(0, [20, 37, 16, 10, 1]),
+    at(0.1, [20, 41, 16, 10, 1]),
+    at(0.2, [20, 46, 8, 10, 1], [28, 46, 8, 10, 1]),
+    at(0.3, [20, 50, 16, 10, 1]),
+  ];
+  const result = trackAndCount(frames, frameSize, v2);
+  assert.deepEqual(result.trackIds[2], [1, 2]); // Equal predicted IoU selects the first fragment.
+  assert.deepEqual(result.crossings, [{ t: 0.2, trackId: 1, x: 24, y: 51 }]);
+});
+
+test('iou-v2 predicts across missed samples and counts only observed segment crossings', () => {
+  const frames = [at(0, boxAt(30, 36)), at(1, boxAt(30, 42)), at(2), at(3),
+    at(4, boxAt(30, 60)), at(5), at(6), at(7), at(8, boxAt(30, 84))];
+  const result = trackAndCount(frames, frameSize, { ...v2, maxMissed: 2 });
+  assert.deepEqual(result.trackIds, [[1], [1], [], [], [1], [], [], [], [2]]);
+  assert.deepEqual(result.crossings, [{ t: 4, trackId: 1, x: 30, y: 60 }]);
+});
 
 test('sha256Hex returns the known SHA-256 digest of abc', async () => {
   const bytes = new TextEncoder().encode('abc');

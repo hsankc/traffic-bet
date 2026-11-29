@@ -143,3 +143,13 @@ Open problems: Demo video link remains TODO; use the TfL live round when availab
 - Run: `npm -w oracle run eval:count -- --sweep` from the repo root for all 36 settings. For one clip, use `npm -w oracle run eval:count -- --clip "la-us61-goodwood-1.ts" --fps 3 --upscale 2 --min-score 0.35 --anchor bottom`.
 - Verify: `npm -w client test` passes all 12 tests. Oracle TypeScript check passes.
 - Open: Supply human totals in eval/truth.json to measure count accuracy. Human crossing timestamps and live delivery measurements are needed to check the one-second target. The sweep measures the YOLOX path.
+
+## CT2 — Dense traffic counting
+
+- Updated `client/src/counting.ts`, `client/test/counting.test.ts`, `oracle/src/detect-yolox.ts`, `oracle/src/eval-count.ts`, `eval/report-ct2.md`, `collab/HANDOFF.md`.
+- Run `npm -w client test` (17 passed) and `npm -w oracle run eval:count -- --sweep2` (16 grid settings × 10 clips, plus thread and NMS trials).
+- Reproduce the throughput choice with `npm -w oracle run eval:count -- --model tiny --threads 6 --fps 8 --tracker iou-v2 --nms-iou 0.45`. Mean 56.9 ms/frame, with a slowest clip of 93.0 on Pingit (25.6% headroom). All 10 clips sustained 8 fps.
+- Tiny/v2 with eight threads also sustained 8 fps on all clips, with 14.6% worst-clip headroom. At 12 threads it averaged 72.8 ms/frame at IoU 0.45 and missed real time on Gambiran (152.9).
+- Short detector timings, ms/frame at 4/8/12/14 threads were 148.0/214.7/298.8/538.3 for S and 156.5/113.8/115.9/166.1 for tiny. Gambiran counted 5 with tiny/v2 at IoU 0.45, 0.55 and 0.65.
+- Open: no human totals in `eval/truth.json`. Accuracy and MAE are unmeasured. The 6-thread reserve cleared the cutoff by 0.75 ms/frame on these recordings. Live adoption is the lead's decision.
+- Changed code type-checks. The full oracle check reports TS2339 in `oracle/src/payout-sweep.ts:20` on `MaybeAccount.data`.

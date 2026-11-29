@@ -15,7 +15,9 @@ const W = 960, H = 720;
 const run = (args) => execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: 'inherit' });
 
 const parts = [];
-for (const file of readdirSync(clips).filter((f) => f.endsWith('.ts')).sort()) {
+// Optional argument: only clips whose name starts with it (e.g. id-yogya).
+const only = process.argv[2] ?? '';
+for (const file of readdirSync(clips).filter((f) => f.endsWith('.ts') && f.startsWith(only)).sort()) {
   const id = file.replace(/-\d+\.ts$/, '');
   const n = file.match(/-(\d+)\.ts$/)[1];
   const cam = zones.get(id);
@@ -39,5 +41,5 @@ for (const file of readdirSync(clips).filter((f) => f.endsWith('.ts')).sort()) {
 }
 writeFileSync(path.join(out, 'list.txt'), parts.map((p) => `file '${p.replace(/\\/g, '/')}'`).join('\n'));
 run(['-f', 'concat', '-safe', '0', '-i', path.join(out, 'list.txt'), '-c', 'copy', '-movflags', '+faststart',
-  path.join(out, 'sayim-klipleri.mp4')]);
-console.log(path.join(out, 'sayim-klipleri.mp4'));
+  path.join(out, `sayim-klipleri${only ? '-' + only : ''}.mp4`)]);
+console.log(path.join(out, `sayim-klipleri${only ? '-' + only : ''}.mp4`));
