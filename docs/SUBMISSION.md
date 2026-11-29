@@ -30,7 +30,7 @@ On the Round proof page, the browser recomputes the source commitment and the ha
 - Phantom via Wallet Standard for devnet wallet connection.
 - Node.js and TypeScript for oracle and demo bot scripts.
 - Louisiana DOTD public HLS streams via 511LA, with hls.js for playback.
-- FFmpeg sampling, YOLOX-S with ONNX Runtime for detection, and a shared TypeScript tracker.
+- FFmpeg sampling, YOLOX-tiny (8 fps, real time) with ONNX Runtime for detection, and a shared TypeScript tracker.
 - A read-only Server-Sent Events feed through a localhost.run SSH tunnel and a public Git evidence archive.
 
 ## Solana usage

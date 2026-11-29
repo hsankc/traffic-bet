@@ -4,7 +4,7 @@
 import { fetchEncodedAccounts, getBase58Decoder, getBase64Encoder, type Address, type Base64EncodedBytes } from '@solana/kit';
 import {
   decodeRound, fetchConfig, findConfigPda, getBetDecoder, getBetDiscriminatorBytes, getBetSize, getPayoutInstructionAsync,
-  RoundStatus, TRAFFIC_BET_PROGRAM_ADDRESS,
+  RoundStatus, TRAFFIC_BET_PROGRAM_ADDRESS, type Round,
 } from '@traffic-bet/client';
 import { connect, sleep } from './chain.ts';
 
@@ -17,7 +17,7 @@ const accounts = await client.rpc.getProgramAccounts(TRAFFIC_BET_PROGRAM_ADDRESS
 }).send();
 const bets = accounts.map(({ account }) => getBetDecoder().decode(getBase64Encoder().encode(account.data[0] as Base64EncodedBytes)));
 const roundAddresses = [...new Set(bets.map((bet) => bet.round))] as Address[];
-const rounds = new Map<string, ReturnType<typeof decodeRound>['data']>();
+const rounds = new Map<string, Round>();
 for (let i = 0; i < roundAddresses.length; i += 100) {
   for (const account of await fetchEncodedAccounts(client.rpc, roundAddresses.slice(i, i + 100))) {
     if (!account.exists) continue;

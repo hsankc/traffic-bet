@@ -8,7 +8,7 @@ Crossline is a **DEMO** on Solana devnet using test SOL. The v3 program uses Anc
 | --- | --- |
 | [Anchor program](../programs/traffic_bet/src/lib.rs) | Enforces camera approval, betting and settlement rules, and holds stakes in the round account. Derives Under, Range, or Over from the submitted count and the round's bounds. Handles claims, refunds, and fee distribution. |
 | [Live oracle](../oracle/src/live-video.ts) | Runs one global round at a time on a randomly chosen approved Louisiana DOTD camera, avoiding consecutive rounds on the same camera. Opens and settles rounds, serves live counts, and publishes evidence and per-camera stats when started with `--publish`. |
-| [Video ingest](../oracle/src/live-video-frames.ts) and [detector](../oracle/src/detect-yolox.ts) | FFmpeg decodes HLS and samples RGB frames at 3 FPS in live mode. YOLOX-S runs through ONNX Runtime on the camera's configured region of interest and detects cars, motorcycles, buses, and trucks. Camera sources and geometry are in [streams.json](../collab/streams.json). |
+| [Video ingest](../oracle/src/live-video-frames.ts) and [detector](../oracle/src/detect-yolox.ts) | FFmpeg decodes HLS and samples RGB frames at 8 FPS in live mode. YOLOX-tiny (6 threads) runs through ONNX Runtime on the camera's configured region of interest and detects cars, motorcycles, buses, and trucks. Camera sources and geometry are in [streams.json](../collab/streams.json). |
 | [Shared counter](../client/src/counting.ts) | Matches box centers across samples by nearest distance with deterministic tie-breaking. Drops stale tracks and counts qualified tracks as they cross the finite camera-specific segment. The segment endpoints `[x1, y1, x2, y2]` are fractions of the frame dimensions. The browser runs the same logic through `recount`. |
 | [Live count feed](../oracle/src/live-video.ts) | The oracle serves read-only `/events` (SSE) and `/state` (latest state) on `127.0.0.1:8787`. The localhost.run SSH reverse tunnel exposes that port. The oracle publishes the SSE URL in `live/endpoint.json` on the public `evidence` branch. |
 | [Web app](../app/src) | React/Vite plays HLS from the camera source, draws the gold counting line, and shows the timer, pools, and result. It reads devnet state via RPC and builds wallet-signed bets and claims. The live count comes from SSE, and the round record comes from Solana. |
@@ -21,7 +21,7 @@ Crossline is a **DEMO** on Solana devnet using test SOL. The v3 program uses Anc
 flowchart LR
     HLS["Louisiana DOTD HLS"] -->|Live video| Web["React web app"]
     HLS --> FFmpeg["FFmpeg at 3 FPS"]
-    FFmpeg --> Detector["YOLOX-S"]
+    FFmpeg --> Detector["YOLOX-tiny"]
     Detector -->|Detection boxes| Counter["Shared counter"]
     Counter -->|Crossings and count| Oracle["Live oracle"]
     Oracle -->|Create and settle rounds| Chain["Solana devnet program"]

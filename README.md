@@ -32,7 +32,7 @@ One round at a time, back to back:
 
 1. **Open (~45 s of betting).** The oracle picks a random camera (never the same twice in a row) and opens a round with a count **range** `lo–hi` (the median of that camera's recent counts, ±1) and a commitment `sha256("stream:<camera id>:<bets close, unix seconds>")`.
 2. **Bet.** Under wins if the final count is `< lo`, Range if `lo ≤ count ≤ hi`, Over if `count > hi`. Stakes (minimum 0.001 SOL) sit in the round account. One bet per wallet per round; the camera host cannot bet on its own camera.
-3. **Count (30 s).** The oracle reads the live HLS stream, runs YOLOX-S on every sampled frame and counts vehicles whose track crosses the line drawn on the road.
+3. **Count (30 s).** The oracle reads the live HLS stream, runs YOLOX-tiny on every sampled frame and counts vehicles whose track crosses the line drawn on the road.
 4. **Settle.** The oracle writes the count and the SHA-256 of the evidence file (every detection of the window) on-chain. The program derives the winning outcome.
 5. **Challenge window (30 s by default).** The admin can void a disputed round; everyone is then refunded. Afterwards winners claim, and anyone can trigger the fee split.
 6. **Safety nets.** A window with an unusable capture is voided by the admin right away. If the oracle misses the settle deadline, anyone can expire the round and every bettor claims a full refund.
@@ -146,8 +146,8 @@ Events: `CameraRegistered`, `CameraStatusChanged`, `RoundCreated` (with `range_l
 
 ## Vehicle counting
 
-1. `ffmpeg-static` decodes the HLS stream into RGB frames (10 samples per second in live mode, `VIDEO_FPS`). Detection runs on the region of interest set per camera in [`collab/streams.json`](collab/streams.json).
-2. YOLOX-tiny (ONNX, `onnxruntime-node`; `YOLOX_MODEL=s|tiny|nano`) detects cars, motorcycles, buses and trucks, and boxes below 0.3 confidence are dropped. On the demo PC YOLOX-S takes ~270 ms a frame and tiny ~80 ms, which allows 10 fps in real time. On six recorded 30 s clips, tiny at 10 fps came within 0.8 vehicles per clip of an offline YOLOX-S 15 fps reference (`npm -w oracle run eval:count`).
+1. `ffmpeg-static` decodes the HLS stream into RGB frames (8 samples per second in live mode, `VIDEO_FPS`; YOLOX uses 6 threads, `YOLOX_THREADS`). Detection runs on the region of interest set per camera in [`collab/streams.json`](collab/streams.json).
+2. YOLOX-tiny (ONNX, `onnxruntime-node`; `YOLOX_MODEL=s|tiny|nano`) detects cars, motorcycles, buses and trucks, and boxes below 0.3 confidence are dropped. On the demo PC YOLOX-S takes ~270 ms a frame and tiny ~80 ms, so it runs in real time. On six recorded 30 s Louisiana clips, tiny came within about one vehicle per clip of an offline YOLOX-S 15 fps reference (`npm -w oracle run eval:count`). The 720p Yogyakarta streams take up to ~124 ms a frame, so live counting samples 8 fps, which keeps at least 25% headroom on every camera ([`eval/report-ct2.md`](eval/report-ct2.md)). An optional IoU and velocity tracker (`params.tracker: "iou-v2"`) is implemented and tested but off: without hand counts it read well above the reference on busy Louisiana roads.
 3. The shared tracker in [`client/src/counting.ts`](client/src/counting.ts) matches box centres to tracks by nearest distance (deterministic tie-breaking), drops tracks after missed samples, and counts a track once when its centre crosses the counting line. The line is either an axis-aligned position or a segment `line: [x1, y1, x2, y2]` laid across the lanes.
 4. `recount(evidence)` runs the same code in the browser on the published boxes, so anyone can reproduce the on-chain count.
 
@@ -256,7 +256,7 @@ Everything in this repository was written during the Dev3pack Solana hackathon (
 Highlights added during the event:
 
 - **Automatic payouts.** A permissionless `payout` instruction sends a bet's winnings (or refund) and its account rent only to `bet.owner`. The oracle calls it for every bet once the challenge window ends, so winners never have to claim. `claim` remains as a fallback.
-- **Real-time counting.** YOLOX-tiny at 10 frames per second (it was YOLOX-S at 3 fps), chosen with the offline harness `npm -w oracle run eval:count` on recorded clips. The site's player is aligned with the oracle's position in the stream, so the counter ticks as a vehicle crosses on screen.
+- **Real-time counting.** YOLOX-tiny at 8 frames per second on 6 threads (it was YOLOX-S at 3 fps), chosen with the offline harness `npm -w oracle run eval:count` on recorded clips. The site's player is aligned with the oracle's position in the stream, so the counter ticks as a vehicle crosses on screen.
 - **18 live cameras in 2 countries.** Louisiana DOTD interstates and Yogyakarta (Indonesia) city intersections. Every counting line was drawn by the owner on a marking page. Cameras in the viewer's own country are hidden.
 - **Game screen.** The camera and bet panel sit side by side. A Crossline logo bumper plays between rounds, and the map flies to each new camera. The result card shows the winning side, the wallet's win or loss, a link to the round proof, and a share button. Sounds and vibration are optional: countdown beeps and a tick per counted vehicle.
 - **Round proof.** Live rounds have a proof page with a boxed replay of the detections, the evidence hash and a browser recount.
