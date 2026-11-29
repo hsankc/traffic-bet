@@ -7,7 +7,59 @@ import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 import QRCode from 'qrcode';
-import { encode, fps, framesFor, liveUrl, out, scenes, seconds, voicePath } from './common.mjs';
+import { encode, fps, framesFor, lang, liveUrl, out, scenes, seconds, voicePath } from './common.mjs';
+
+// DEMO_LANG=tr: Turkish text on every card and label, written to out/scenes-cards-tr and out/lt-tr.
+const sfx = lang === 'en' ? '' : `-${lang}`;
+const turkish = [
+  ['The game', 'Oyun'], ['Real public cameras · a new round about every 90 s', 'Gerçek, halka açık kameralar · yaklaşık 90 sn’de bir tur'],
+  ['Live round', 'Canlı tur'], ['Under, Range or Over · pari-mutuel pools', 'Alt, Aralık veya Üst · ortak havuzlar'],
+  ['Place a bet', 'Bahis yap'], ['Real devnet transaction · test SOL', 'Gerçek devnet işlemi · test SOL'],
+  ['Computer vision', 'Görüntü işleme'], ['Recorded replay · YOLOX at 8 fps · gold-line count', 'Kayıtlı tekrar · saniyede 8 kare YOLOX · altın çizgide sayım'],
+  ['Round history', 'Tur geçmişi'], ['Every round settled on-chain', 'Her tur zincirde sonuçlanır'],
+  ['>Proof<', '>Kanıt<'], ['Evidence hash match · browser recount', 'Özet eşleşmesi · tarayıcıda yeniden sayım'],
+  ['On-chain', 'Zincir üstü'], ['Anchor program on Solana devnet', 'Solana devnet’teki Anchor programı'],
+  ['Payouts', 'Ödemeler'], ['Winners paid automatically · demo bots labeled', 'Kazananlara otomatik ödeme · demo botlar etiketli'],
+  ['>Cameras<', '>Kameralar<'], ['18 public cameras in 2 countries', '2 ülkede 18 halka açık kamera'],
+  ['Host a camera', 'Kamera ekle'], ['Hosts earn 20% of every round fee', 'Kamera sahipleri tur ücretinin %20’sini kazanır'],
+  ['<span class="gold">18</span> live traffic cameras', '<span class="gold">18</span> canlı trafik kamerası'],
+  ['Computer vision <span class="gold">counts</span> the cars', 'Görüntü işleme araçları <span class="gold">sayar</span>'],
+  ['Every bet settles on <span class="gold">Solana</span>', 'Her bahis <span class="gold">Solana</span>’da sonuçlanır'],
+  ['Every round leaves a <span class="gold">proof</span>', 'Her turun bir <span class="gold">kanıtı</span> var'],
+  ["Bet on the world's traffic.", 'Dünyanın trafiğine bahis yap.'],
+  ['Under the hood', 'Perde arkası'], ['From camera frame to <span class="gold">payout</span>', 'Kamera karesinden <span class="gold">ödemeye</span>'],
+  ['>Camera<', '>Kamera<'], ['Public HLS stream', 'Halka açık HLS yayını'], ['18 cameras · 2 countries', '18 kamera · 2 ülke'],
+  ['Decodes the live stream', 'Canlı yayını çözer'], ['>Vision<', '>Görüntü<'], ['Detects vehicles 8× a second', 'Saniyede 8 kez araç tespiti'],
+  ['>Count<', '>Sayım<'], ['Tracker + gold line', 'Takipçi + altın çizgi'], ['Each vehicle counted once', 'Her araç bir kez sayılır'],
+  ['>Anchor program<', '>Anchor programı<'], ['Escrow · settle · payout', 'Kasa · sonuç · ödeme'],
+  ['>Evidence<', '>Kanıt<'],
+  ['Every detection is hashed with SHA-256. The hash goes on-chain, the boxes go public, and any browser can recount.',
+    'Her tespit SHA-256 ile özetlenir. Özet zincire yazılır, kutular herkese açılır ve her tarayıcı araçları yeniden sayabilir.'],
+  ['LiteSVM · 15 tests', 'LiteSVM · 15 test'],
+  ['The chain', 'Zincir'], ['Why <span class="sol">Solana</span>', 'Neden <span class="sol">Solana</span>'],
+  ['Slot time', 'Slot süresi'], ['Fast enough for one-minute rounds and live betting.', 'Dakikalık turlar ve canlı bahis için yeterince hızlı.'],
+  ['SOL base fee per signature', 'SOL, imza başına temel ücret'], ['So small that tiny stakes still make sense.', 'Küçük bahisler bile anlamlı kalır.'],
+  ['>Custodians<', '>Aracı<'], ['A program-owned escrow holds every pool and pays the winners.', 'Programın kasası tüm havuzları tutar ve kazananlara öder.'],
+  ['>Roadmap<', '>Yol haritası<'], ['What\'s <span class="gold">next</span>', 'Sırada <span class="gold">ne var</span>'],
+  ['>Today<', '>Bugün<'], ['One machine', 'Tek bilgisayar'],
+  ['The oracle and the vision model run on our own PC. When it is off, rounds pause.', 'Oracle ve görüntü işleme modeli kendi bilgisayarımızda çalışıyor. Kapanınca turlar durur.'],
+  ['>Next<', '>Sırada<'], ['GPU server, 24/7', 'GPU sunucu, 7/24'],
+  ['Rounds around the clock, more cameras and bigger vision models.', 'Günün her saati tur, daha çok kamera ve daha büyük modeller.'],
+  ['Agents play', 'Ajanlar oynar'], ['An open API and live count feed so AI agents can read rounds and bet.', 'Açık API ve canlı sayım akışı: yapay zekâ ajanları turları okuyup bahis yapar.'],
+  ['>Data<', '>Veri<'], ['Traffic intelligence', 'Trafik zekâsı'],
+  ['Verified vehicle counts as open data for cities and researchers.', 'Doğrulanmış araç sayımları şehirler ve araştırmacılar için açık veri olur.'],
+  ['>Beyond<', '>Ötesi<'], ['Independent oracles, staked challenges and a camera-host marketplace.', 'Bağımsız oracle’lar, teminatlı itirazlar ve kamera sahipleri pazarı.'],
+  ['Watch the count.', 'Sayımı izle.'], ['>Open source<', '>Açık kaynak<'], ['>Network<', '>Ağ<'],
+  ['Solana devnet · DEMO · test SOL only', 'Solana devnet · DEMO · yalnızca test SOL'], ['>Scan to play<', '>Oynamak için tara<'],
+  ['Built by Hasan Kaşıkcı · Dev3pack 2026', 'Hasan Kaşıkcı · Dev3pack 2026'],
+];
+const used = new Set();
+const longestFirst = [...turkish].sort(([a], [b]) => b.length - a.length);
+const localize = (html) => lang !== 'tr' ? html : longestFirst.reduce((text, [en, tr]) => {
+  if (!text.includes(en)) return text;
+  used.add(en);
+  return text.split(en).join(tr);
+}, html);
 
 const only = process.argv[2]?.split(',');
 const program = 'DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D';
@@ -232,7 +284,8 @@ window.__play = (rate) => {
   return performance.timeOrigin + start;
 };`;
 
-async function render(browser, css, id, body, frames) {
+async function render(browser, css, id, body, frames, stretch = 1) {
+  body = localize(body);
   const page = await browser.newPage();
   await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${body}<script>${player}</script></body></html>`, { waitUntil: 'load' });
@@ -260,7 +313,7 @@ async function render(browser, css, id, body, frames) {
   try {
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
     await delay(400);
-    origin = (await page.evaluate((r) => window.__play(r), rate)) / 1000;
+    origin = (await page.evaluate((r) => window.__play(r), rate / stretch)) / 1000;
     await delay((1000 * frames) / fps / rate + 500);
     await cdp.send('Page.stopScreencast').catch(() => {});
     if (!shots.size) throw new Error(`${id}: no frames`);
@@ -273,7 +326,7 @@ async function render(browser, css, id, body, frames) {
     list.push(`file '${timed.at(-1)[1]}'\noption framerate ${fps}`);
     await writeFile(path.join(folder, 'frames.ffconcat'), `ffconcat version 1.0\n${list.join('\n')}\n`);
     await encode(['-f', 'concat', '-safe', '0', '-i', 'frames.ffconcat', '-vf', `fps=${fps}`, '-frames:v', String(frames), '-an',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-pix_fmt', 'yuv420p', path.join(out, 'scenes-cards', `${id}.mp4`)], { cwd: folder });
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-pix_fmt', 'yuv420p', path.join(out, `scenes-cards${sfx}`, `${id}.mp4`)], { cwd: folder });
     console.log(`${id}: ${shots.size} of ${frames} frames painted`);
   } finally {
     await cdp.detach().catch(() => {});
@@ -293,9 +346,9 @@ async function lowerThirds(browser, fontFaces) {
       .n{font-size:46px;font-weight:800;color:#e5b75f;letter-spacing:-.04em;padding-right:22px;border-right:2px solid rgba(229,183,95,.45);line-height:1}
       .k{font-size:15px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:#e5b75f}
       .t{font-size:27px;font-weight:600;color:#f5efe2;margin-top:4px;letter-spacing:-.01em}
-      </style></head><body><div class="wrap"><div class="lt"><div class="n">${number}</div><div><div class="k">${kicker}</div><div class="t">${text}</div></div></div></div></body></html>`, { waitUntil: 'load' });
+      </style></head><body><div class="wrap"><div class="lt"><div class="n">${number}</div><div><div class="k">${localize(kicker)}</div><div class="t">${localize(text)}</div></div></div></div></body></html>`, { waitUntil: 'load' });
     await page.evaluate(async () => { await document.fonts.load('800 46px "Inter Variable"'); await document.fonts.ready; });
-    await (await page.$('.wrap')).screenshot({ path: path.join(out, 'lt', `${id}.png`), omitBackground: true });
+    await (await page.$('.wrap')).screenshot({ path: path.join(out, `lt${sfx}`, `${id}.png`), omitBackground: true });
   }
   await page.close();
   console.log(`${Object.keys(chapters).length} lower thirds`);
@@ -304,8 +357,8 @@ async function lowerThirds(browser, fontFaces) {
 const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true,
   args: ['--hide-scrollbars'] });
 try {
-  await mkdir(path.join(out, 'scenes-cards'), { recursive: true });
-  await mkdir(path.join(out, 'lt'), { recursive: true });
+  await mkdir(path.join(out, `scenes-cards${sfx}`), { recursive: true });
+  await mkdir(path.join(out, `lt${sfx}`), { recursive: true });
   // Logo and fonts come from the live site so the cards match the app.
   const site = await browser.newPage();
   await site.evaluateOnNewDocument(() => { localStorage.setItem('crossline-theme', 'dark'); sessionStorage.setItem('crossline-intro', 'seen'); });
@@ -339,7 +392,14 @@ try {
   for (const scene of await scenes()) timing.set(scene.id, framesFor(scene.minSeconds, scene.silent ? 0 : await seconds(voicePath(scene.id))));
   const jobs = Object.keys(designs).filter((id) => timing.has(id) && (!only || only.includes(id)));
   // One card at a time: only the front tab gets painted.
-  for (const id of jobs) await render(browser, css, id, await designs[id](logo), timing.get(id));
+  const stretch = async (id) => {
+    const scene = (await scenes()).find((entry) => entry.id === id);
+    if (lang === 'en' || scene.silent) return 1;
+    const english = await seconds(path.join(out, 'vo', `${id}.wav`));
+    return Math.min(1.4, Math.max(0.85, (await seconds(voicePath(id))) / english));
+  };
+  for (const id of jobs) await render(browser, css, id, await designs[id](logo), timing.get(id), await stretch(id));
+  if (lang === 'tr') for (const [en] of turkish) if (!used.has(en) && (!only || only.length > 2)) console.warn(`Not translated: ${en}`);
 } finally {
   await browser.close();
 }

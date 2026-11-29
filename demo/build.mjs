@@ -1,12 +1,14 @@
 import { existsSync } from 'node:fs';
 import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { videoName, encode, fps, framesFor, out, scenePath, scenes, seconds, TRANSITION, voicePath } from './common.mjs';
+import { lang, videoName, encode, fps, framesFor, out, scenePath, scenes, seconds, TRANSITION, voicePath } from './common.mjs';
 
 // Designed motion-graphics scenes come from cards.mjs; the rest are screen recordings from record.mjs.
 const designed = new Set(['trailer', 'how', 'why', 'future', 'closing']);
-const cardPath = (id) => path.join(out, 'scenes-cards', `${id}.mp4`);
-const lowerThird = (id) => path.join(out, 'lt', `${id}.png`);
+// DEMO_SCENES=en also keeps the English cards and labels (Turkish narration over the English visuals).
+const sfx = lang === 'en' || process.env.DEMO_SCENES === 'en' ? '' : `-${lang}`;
+const cardPath = (id) => path.join(out, `scenes-cards${sfx}`, `${id}.mp4`);
+const lowerThird = (id) => path.join(out, `lt${sfx}`, `${id}.png`);
 
 // Camera move per screen recording: zoom and focus point (fractions of the frame), start -> end.
 const moves = {
